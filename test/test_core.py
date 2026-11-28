@@ -41,6 +41,32 @@ def test_log_duplicates(core, deduplicator, _get_nodes):
     assert "m1" in core._deduplicator.duplicate_entity_ids
 
 
+def test_log_duplicates_without_deduplicator_does_not_raise(core):
+    """log_duplicates() must not raise when no deduplicator exists (#607)."""
+    core._offline = False
+    core._dbms = "neo4j"
+    core._deduplicator = None
+
+    core.log_duplicates()  # must not raise AttributeError
+
+    assert core._deduplicator is None
+
+
+@pytest.mark.parametrize("length", [4], scope="function")
+def test_online_neo4j_summary_does_not_raise(core, _get_nodes):
+    """summary() must not raise after an online Neo4j write (#607)."""
+    mock_driver = MagicMock()
+    mock_driver.add_biocypher_nodes.return_value = True
+
+    core._offline = False
+    core._dbms = "neo4j"
+
+    with patch.object(core, "_get_driver", return_value=mock_driver):
+        core.write_nodes(_get_nodes)
+
+    core.summary()
+
+
 def test_big_data_mode_only_in_offline_mode():
     with pytest.raises(ValueError) as e:
         BioCypher(dbms="csv", offline=False, big_data=True)
