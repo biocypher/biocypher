@@ -1,4 +1,17 @@
+---
+tags:
+  - tutorial
+  - beginner
+
+---
+
 # 🧑‍💻 Hands-on Building Graphs with BioCypher (offline mode) and Neo4j
+
+**Level:** Beginner (Python UI track)  
+**Who is this for?** New BioCypher users who want to build their first knowledge graph with the Python interface and explore it in Neo4j.  
+**What you will do:** Set up a BioCypher project, model a synthetic protein interaction dataset as a graph, write an adapter and schema configuration, build the graph in offline mode, and import and query it in Neo4j.  
+**Estimated time:** 60–90 minutes.  
+
 
 ## Overview
 
@@ -577,8 +590,9 @@ Figure 10 illustrates the Biolink Model and some of its components organized in 
     #----------------------------------------------------
     neo4j:
         database_name: neo4j
-        delimiter: '\t'
-        array_delimiter: '|'
+        csv_column_delimiter: '\t'
+        csv_array_delimiter: '|'
+        file_format: csv
         skip_duplicate_nodes: true
         skip_bad_relationships: true
         import_call_bin_prefix: <path to your Neo4j instance from Setup Neo4j section>/bin/
@@ -591,15 +605,16 @@ The first block is the BioCypher Core Settings, which starts with `biocypher:`
 | `offline`            | `true`                      | Whether to run in offline mode (no running DBMS or in-memory object) |
 | `debug`              | `false`                     | Whether to enable debug logging                                      |
 | `schema_config_path` | `config/schema_config.yaml` | Path to the schema configuration file                                |
-| `cache_directory`    | `.cache`                    | Path to the schema configuration file                                |
+| `cache_directory`    | `.cache`                    | Directory where downloaded resources are cached                      |
 
 
 The second block is the Database Management System Settings, which starts with the name of the DBMS, in this case it's `neo4j:`
 
 | key                      | value             | description                                          |
 | ------------------------ | ----------------- | ---------------------------------------------------- |
-| `delimiter`              | `'\t'`            | Field delimiter for TSV import files                 |
-| `array_delimiter`        | `';'`             | Delimiter for array values                           |
+| `csv_column_delimiter`   | `'\t'`            | Field delimiter for TSV import files                 |
+| `csv_array_delimiter`    | `'|'`             | Delimiter for array values                           |
+| `file_format`            | `csv`             | Output file format; BioCypher 0.17+ defaults to `parquet`, so set this explicitly for CSV output |
 | `skip_duplicate_nodes`   | `true`            | Whether to skip duplicate nodes during import        |
 | `skip_bad_relationships` | `true`            | Whether to skip relationships with missing endpoints |
 | `import_call_bin_prefix` | i.e., `/usr/bin/` | Prefix for the import command binary (optional)      |
@@ -631,11 +646,12 @@ The default configuration that comes with BioCypher and more configuration param
     #----------------------------------------------------
     neo4j:
         database_name: neo4j
-        delimiter: '\t'
-        array_delimiter: '|'
+        csv_column_delimiter: '\t'
+        csv_array_delimiter: '|'
+        file_format: csv
         skip_duplicate_nodes: true
         skip_bad_relationships: true
-        import_call_bin_prefix: /home/egcarren/.config/neo4j-desktop/Application/Data/dbmss/dbms-08155706-b96e-4e74-a965-7d6d27b78db8/bin/
+        import_call_bin_prefix: <path-to-neo4j-dbms>/bin/
     ```
 
 ### Step 2. Create an adapter
@@ -1222,7 +1238,7 @@ Finally, write the functions that read the data as a DataFrame and override the 
 > Integrate the aforementioned snippets in a single file called `create_knowledge_graph.py` script and **RUN IT**!
 
 ??? success "Answer:"
-    See the example below for a completed <code>create_knowledge_graph.yaml</code>.
+    See the example below for a completed <code>create_knowledge_graph.py</code>.
 
     **File: `create_knowledge_graph.py`**
 
@@ -1312,16 +1328,23 @@ uv run python create_knowledge_graph.py
 
 ??? info "Terminal output:"
     ```markdown
-    INFO -- This is BioCypher v0.10.1.
-    INFO -- Logging into `biocypher-log/biocypher-20250818-153024.log`.
+    INFO -- This is BioCypher v0.17.0.
+    INFO -- Logging into `biocypher-log/biocypher-<timestamp>.log`.
     INFO -- Running BioCypher with schema configuration from config/schema_config.yaml.
+    INFO -- Creating cache directory .cache.
+    INFO -- Creating cache file .cache/cache.json.
     INFO -- Loading cache file .cache/cache.json.
-    INFO -- Use cached version from .cache/protein-protein-interaction-dataset.
+    INFO -- Asking for download of resource protein-protein-interaction-dataset.
+    Downloading data from 'https://zenodo.org/records/16902349/files/synthetic_protein_interactions.tsv' to file '.cache/protein-protein-interaction-dataset/synthetic_protein_interactions.tsv'.
     Path to the resouce: ['.cache/protein-protein-interaction-dataset/synthetic_protein_interactions.tsv']
     INFO -- Loading ontologies...
     INFO -- Instantiating OntologyAdapter class for https://github.com/biolink/biolink-model/raw/v3.2.1/biolink-model.owl.ttl.
     INFO -- Reading nodes.
-    INFO -- Creating output directory `/home/hostname/tutorial-basics-biocypher/biocypher-out/20250818153026`.
+    INFO -- Creating output directory `biocypher-out/<timestamp>`.
+    INFO -- `labels_order`=`Ascending` superseded by either `node_labels_order`=`None` or `edge_labels_order`=`None`.
+    INFO -- `node_labels_order` set to `labels_order`=`Ascending`.
+    INFO -- `edge_labels_order` set to `labels_order`=`Ascending`.
+    WARNING -- Neo4j supports only edge_labels_order: 'Leaves', I'll set it for you, but you should fix your configuration file in the `neo4j` section.
     WARNING -- Duplicate node type protein found.
     INFO -- Writing 15 entries to Protein-part000.csv
     INFO -- Generating edges.
@@ -1332,7 +1355,7 @@ uv run python create_knowledge_graph.py
     INFO -- Writing 3 entries to Phosphorylation-part000.csv
     INFO -- Writing 7 entries to Ubiquitination-part000.csv
     INFO -- Writing 2 entries to Inhibition-part000.csv
-    INFO -- Writing neo4j import call to `/home/hostname/tutorial-basics-biocypher/biocypher-out/20250818153026/neo4j-admin-import-call.sh`.
+    INFO -- Writing neo4j import call to `biocypher-out/<timestamp>/neo4j-admin-import-call.sh`.
     INFO -- Showing ontology structure based on https://github.com/biolink/biolink-model/raw/v3.2.1/biolink-model.owl.ttl
     INFO --
     entity
@@ -1355,13 +1378,13 @@ uv run python create_knowledge_graph.py
         protein
 
     INFO -- Duplicate edge types encountered (IDs in log):
-        ubiquitination
         phosphorylation
+        ubiquitination
 
     INFO -- No missing labels in input.
     ```
 
-Note that BioCypher creates logging information and output files in a subdirectory relative to where it is executed, `biocypher-log/biocyper-<TIMESTAMP>.log` and `biocypher-out/<TIMESTAMP>`. This allows you to look up details from the biocypher run and compare with the generated output.
+Note that BioCypher creates logging information and output files in a subdirectory relative to where it is executed, `biocypher-log/biocyper-<timestamp>.log` and `biocypher-out/<timestamp>`. This allows you to look up details from the biocypher run and compare with the generated output.
 
 ## Section 4. Interacting with your graph using Neo4j
 
@@ -1379,7 +1402,7 @@ a. Look for a folder whose name starts with `biocypher-out`. Each time you run t
 
 ```
 /biocypher-out
-└── 20250818153026
+└── <timestamp>
     ├── 🟦 Activation-header.csv
     ├── 🟦 Activation-part000.csv
     ├── 🟦 Binding-header.csv
@@ -1400,9 +1423,9 @@ b. Stop the neo4j instance. You can do this on the GUI or in terminal. In termin
 <path of your Neo4j instance>/bin/neo4j stop
 ```
 
-c. Run the  `neo4j-admin-import-call.sh` script in your `biocypher-output/`:
+c. Run the  `neo4j-admin-import-call.sh` script in your `biocypher-out/`:
 ```bash
-bash ./biocypher-out/20250818153026/neo4j-admin-import-call.sh
+bash ./biocypher-out/<timestamp>/neo4j-admin-import-call.sh
 ```
 
 d. If everything has been successfully, you should see in terminal something similar to this:
@@ -1410,25 +1433,25 @@ d. If everything has been successfully, you should see in terminal something sim
 ??? info "Terminal output:"
 
     ```
-    Starting to import, output will be saved to: /home/egcarren/.config/neo4j-desktop/Application/Data/dbmss/dbms-08155706-b96e-4e74-a965-7d6d27b78db8/logs/neo4j-admin-import-2025-08-18.15.54.59.log
+    Starting to import, output will be saved to: <path-to-neo4j-dbms>/logs/neo4j-admin-import-<timestamp>.log
     Neo4j version: 2025.07.1
-    Importing the contents of these files into /home/egcarren/.config/neo4j-desktop/Application/Data/dbmss/dbms-08155706-b96e-4e74-a965-7d6d27b78db8/data/databases/neo4j:
+    Importing the contents of these files into <path-to-neo4j-dbms>/data/databases/neo4j:
     Nodes:
-    /home/egcarren/Downloads/sandbox_edwin/tutorial-basics-biocypher/biocypher-out/20250818153026/Protein-header.csv
-    /home/egcarren/Downloads/sandbox_edwin/tutorial-basics-biocypher/biocypher-out/20250818153026/Protein-part000.csv
+    <path-to-project>/biocypher-out/<timestamp>/Protein-header.csv
+    <path-to-project>/biocypher-out/<timestamp>/Protein-part000.csv
 
     Relationships:
     null:
-    /home/egcarren/Downloads/sandbox_edwin/tutorial-basics-biocypher/biocypher-out/20250818153026/Phosphorylation-header.csv
-    /home/egcarren/Downloads/sandbox_edwin/tutorial-basics-biocypher/biocypher-out/20250818153026/Phosphorylation-part000.csv
-    /home/egcarren/Downloads/sandbox_edwin/tutorial-basics-biocypher/biocypher-out/20250818153026/Ubiquitination-header.csv
-    /home/egcarren/Downloads/sandbox_edwin/tutorial-basics-biocypher/biocypher-out/20250818153026/Ubiquitination-part000.csv
-    /home/egcarren/Downloads/sandbox_edwin/tutorial-basics-biocypher/biocypher-out/20250818153026/Inhibition-header.csv
-    /home/egcarren/Downloads/sandbox_edwin/tutorial-basics-biocypher/biocypher-out/20250818153026/Inhibition-part000.csv
-    /home/egcarren/Downloads/sandbox_edwin/tutorial-basics-biocypher/biocypher-out/20250818153026/Activation-header.csv
-    /home/egcarren/Downloads/sandbox_edwin/tutorial-basics-biocypher/biocypher-out/20250818153026/Activation-part000.csv
-    /home/egcarren/Downloads/sandbox_edwin/tutorial-basics-biocypher/biocypher-out/20250818153026/Binding-header.csv
-    /home/egcarren/Downloads/sandbox_edwin/tutorial-basics-biocypher/biocypher-out/20250818153026/Binding-part000.csv
+    <path-to-project>/biocypher-out/<timestamp>/Phosphorylation-header.csv
+    <path-to-project>/biocypher-out/<timestamp>/Phosphorylation-part000.csv
+    <path-to-project>/biocypher-out/<timestamp>/Ubiquitination-header.csv
+    <path-to-project>/biocypher-out/<timestamp>/Ubiquitination-part000.csv
+    <path-to-project>/biocypher-out/<timestamp>/Inhibition-header.csv
+    <path-to-project>/biocypher-out/<timestamp>/Inhibition-part000.csv
+    <path-to-project>/biocypher-out/<timestamp>/Activation-header.csv
+    <path-to-project>/biocypher-out/<timestamp>/Activation-part000.csv
+    <path-to-project>/biocypher-out/<timestamp>/Binding-header.csv
+    <path-to-project>/biocypher-out/<timestamp>/Binding-part000.csv
 
 
     Available resources:
@@ -1488,7 +1511,7 @@ d. If everything has been successfully, you should see in terminal something sim
     .......... .......... .......... .......... ..........  95% ∆1ms [85ms]
     .......... .......... .......... .......... .......... 100% ∆0ms [85ms]
     Imported 15 nodes in 458ms
-    using configuration:Configuration[numberOfWorkers=12, temporaryPath=/home/egcarren/.config/neo4j-desktop/Application/Data/dbmss/dbms-08155706-b96e-4e74-a965-7d6d27b78db8/data/databases/neo4j/temp, applyBatchSize=64, sorterSizeSwitchFactor=0.3]
+    using configuration:Configuration[numberOfWorkers=12, temporaryPath=<path-to-neo4j-dbms>/data/databases/neo4j/temp, applyBatchSize=64, sorterSizeSwitchFactor=0.3]
     Importing relationships
     .......... .......... .......... .......... ..........   5% ∆35ms [35ms]
     .......... .......... .......... .......... ..........  10% ∆0ms [35ms]
@@ -1608,6 +1631,7 @@ If you found this tutorial helpful or have suggestions for improvement, please *
 
 ---
 
-| Last Update | Developed by                                            | Affiliation                                                                                                                                                                  |
-| :---------: | :------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2025.20.18  | Shuangshuang Li <br> Edwin Carreño (GH @ecarrenolozano) | [Scientific Software Center](https://www.ssc.uni-heidelberg.de/en) <br> [Saezlab](https://saezlab.org/) - [Scientific Software Center](https://www.ssc.uni-heidelberg.de/en) |
+| Last Update | Developed by                                                                                                                 | Affiliation                                                                                                                                                                                                                                                                                                                  |
+| :---------: | :--------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026.03.20  | Shuangshuang Li <br> Annalena Frey (GH @AnnalenaFrey) <br> Edwin Carreño (GH @ecarrenolozano) <br> Inga Ulusoy (GH @iulusoy) | [Scientific Software Center](https://www.ssc.uni-heidelberg.de/en) <br> [Scientific Software Center](https://www.ssc.uni-heidelberg.de/en) <br> [Saezlab](https://saezlab.org/) - [Scientific Software Center](https://www.ssc.uni-heidelberg.de/en) <br> [Scientific Software Center](https://www.ssc.uni-heidelberg.de/en) |
+ 

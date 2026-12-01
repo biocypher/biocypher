@@ -53,6 +53,7 @@ biocypher:
   dbms: neo4j
   schema_config_path: config/schema_config.yaml
   offline: true
+  big_data: false
   strict_mode: false
   head_ontology:
     url: https://github.com/biolink/biolink-model/raw/v3.2.1/biolink-model.owl.ttl
@@ -96,9 +97,10 @@ neo4j:
   user: neo4j
   password: neo4j
 
-  delimiter: ";"
-  array_delimiter: "|"
-  quote_character: "'"
+  csv_column_delimiter: ","
+  csv_array_delimiter: ";"
+  csv_string_quote_character: '"'
+  file_format: parquet # `parquet` (default, needs a Neo4j version that supports import with Parquet) or `csv`
 
   multi_db: true
 
@@ -161,7 +163,9 @@ csv:
 | `dbms` | Specifies which database management system to use | string | `"neo4j"` |
 | `schema_config_path` | Path to the schema configuration file | string | `"config/schema_config.yaml"` |
 | `offline` | Whether to run in offline mode (no running DBMS or in-memory object) | boolean | `true` |
+| `big_data` | Use disk-backed deduplication for large offline builds. Requires the `bigdata` extra and cannot be used in online mode. | boolean | `false` |
 | `strict_mode` | Whether to enforce strict schema validation | boolean | `false` |
+| `head_ontology` | URL/file path config for the main ontology, or `null` to run headless (see below) | dict or null | Biolink model URL |
 | `head_ontology.url` | URL or file path to the main ontology file | string | Biolink model URL |
 | `head_ontology.root_node` | The root node of the ontology to use | string | `"entity"` |
 | `head_ontology.switch_label_and_id` | Whether to switch label and ID in the ontology | boolean | `true` |
@@ -172,6 +176,48 @@ csv:
 | `cache_directory` | Directory for cache files | string | `".cache"` |
 | `tail_ontologies` | Additional ontologies to use (optional) | object | - |
 
+For usage guidance and resource requirements, see
+[Large-scale offline builds](../learn/guides/large-scale-builds.md).
+
+#### Headless mode (no ontology)
+
+Setting `head_ontology: null` explicitly opts out of the ontology backbone and runs BioCypher in **headless mode** (omitting `head_ontology` is not enough, as BioCypher then falls back to the default Biolink ontology):
+
+
+```yaml title="biocypher_config.yaml"
+biocypher:
+  dbms: csv
+  offline: true
+  strict_mode: false
+  head_ontology: null
+```
+
+In this mode, BioCypher no longer fetches or parses an OWL/TTL ontology file
+(no network call, no `rdflib` graph), and node/edge types have no class
+hierarchy of their own — each type only resolves to its own label instead of
+inheriting ancestor labels. Schema validation against `schema_config.yaml`
+and the CSV/writer pipeline otherwise work exactly as usual.
+
+!!! warning "What headless mode cannot do"
+    A couple of surfaces genuinely need an ontology graph and raise
+    `NotImplementedError` with a message pointing back at this setting if
+    called in headless mode:
+
+    - `BioCypher.show_ontology_structure()`
+    - the OWL output writer (`dbms: owl`), which builds its graph from the
+      head ontology
+
+    The `biopathnet` output format reads the ontology's internal graph
+    directly and isn't headless-aware, so it will error rather than produce
+    a partial result. Basic writers (CSV, pandas, SQLite, PostgreSQL) and the
+    Neo4j connector are unaffected, since they only need the schema types
+    declared in `schema_config.yaml`, which headless mode still resolves
+    normally.
+
+    `tail_ontologies` also requires a `head_ontology` to join onto; configuring
+    `tail_ontologies` together with `head_ontology: null` raises a `ValueError`
+    at startup instead of silently ignoring the tail ontologies.
+
 ### Neo4j Configuration
 
 | Parameter | Description | Type | Default |
@@ -181,9 +227,10 @@ csv:
 | `uri` | Connection URI for Neo4j | string | `"neo4j://localhost:7687"` |
 | `user` | Username for Neo4j authentication | string | `"neo4j"` |
 | `password` | Password for Neo4j authentication | string | `"neo4j"` |
-| `delimiter` | Field delimiter for CSV import files | string | `";"` |
-| `array_delimiter` | Delimiter for array values | string | `"\|"` |
-| `quote_character` | Character used for quoting string values | string | `"'"` |
+| `csv_column_delimiter` | Field delimiter for CSV import files; matches `neo4j-admin` | string | `","` |
+| `csv_array_delimiter` | Delimiter for array values; matches `neo4j-admin` | string | `";"` |
+| `csv_string_quote_character` | Character used for quoting string values; matches `neo4j-admin` | string | `'"'` |
+| `file_format` | File format for offline node and edge data; `"parquet"` needs a Neo4j version that supports import with Parquet | string | `"parquet"` (`"csv"` is also supported) |
 | `multi_db` | Whether to use multi-database support | boolean | `true` |
 | `skip_duplicate_nodes` | Whether to skip duplicate nodes during import | boolean | `false` |
 | `skip_bad_relationships` | Whether to skip relationships with missing endpoints | boolean | `false` |

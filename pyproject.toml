@@ -1,8 +1,6 @@
-
-
 [project]
 name = "biocypher"
-version = "0.15.2"
+version = "0.17.0"
 description = "A unifying framework for biomedical research knowledge graphs"
 authors = [
     {name = "Sebastian Lobentanzer", email = "sebastian.lobentanzer@gmail.com"},
@@ -32,7 +30,7 @@ dependencies = [
     "pandas>=2.0.1",
     "pooch>=1.7.0",
     "tqdm>=4.65.0",
-    "toml>=0.10.2"
+    "toml>=0.10.2",
 ]
 
 [project.urls]
@@ -43,8 +41,9 @@ Issues = "https://github.com/biocypher/biocypher/issues"
 "Bug Tracker" = "https://github.com/biocypher/biocypher/issues"
 
 [project.optional-dependencies]
-neo4j = ["neo4j>=5.0"]
+neo4j = ["neo4j>=5.0", "pyarrow>=12.0.0"]
 scirpy = ["scirpy>=0.22.0"]
+bigdata = ["xxhash>=3.0", "lmdb>=1.4", "rbloom>=1.4"]
 
 [dependency-groups]
 dev = [
@@ -105,6 +104,7 @@ max-doc-length = 80
 
 [tool.ruff.lint.per-file-ignores]
 "test/*" = ["ANN001", "ANN201", "D100", "D101", "D102", "D103", "D104", "I001", "S101"]
+"mkdocs_hooks/*.py" = ["INP001"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["numpy", "pandas"]

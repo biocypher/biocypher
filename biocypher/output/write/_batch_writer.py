@@ -144,6 +144,7 @@ class _BatchWriter(_Writer, ABC):
         strict_mode: bool = False,
         skip_bad_relationships: bool = False,
         skip_duplicate_nodes: bool = False,
+        import_call_additional_options: str | None = None,
         db_user: str = None,
         db_password: str = None,
         db_host: str = None,
@@ -224,6 +225,10 @@ class _BatchWriter(_Writer, ABC):
             skip_duplicate_nodes:
                 Whether to skip duplicate nodes. (Specific to Neo4j.)
 
+            import_call_additional_options:
+                Optional string of extra flags to append verbatim to the
+                generated neo4j-admin import command. (Specific to Neo4j.)
+
             db_user:
                 The database user.
 
@@ -237,7 +242,7 @@ class _BatchWriter(_Writer, ABC):
                 The database port.
 
             file_format:
-                The format of RDF.
+                The format of RDF or Neo4j.
 
             rdf_namespaces:
                 The namespaces for RDF.
@@ -288,6 +293,7 @@ class _BatchWriter(_Writer, ABC):
         self.quote = quote
         self.skip_bad_relationships = skip_bad_relationships
         self.skip_duplicate_nodes = skip_duplicate_nodes
+        self.import_call_additional_options = import_call_additional_options
 
         if import_call_bin_prefix is None:
             self.import_call_bin_prefix = self._get_default_import_call_bin_prefix()
@@ -310,6 +316,14 @@ class _BatchWriter(_Writer, ABC):
 
         self.parts = {}  # dict to store the paths of part files for each label
 
+        # map of node label -> {property signature: group key}. Nodes of a
+        # label that present different property sets (e.g. schemaless input
+        # with optional properties) are split into separate output groups so
+        # that each part file conforms to its own header. The first signature
+        # encountered keeps the plain label as its group key (i.e. legacy file
+        # names and import call); further signatures get a suffixed key.
+        self._node_property_groups = defaultdict(dict)
+
         self._labels_orders = ["Alphabetical", "Ascending", "Descending", "Leaves", "None"]
         self.labels_order = labels_order
         self.node_labels_order = node_labels_order
@@ -325,7 +339,7 @@ class _BatchWriter(_Writer, ABC):
             if getattr(self, order) is None:
                 msg = (
                     f"A batch writer `{order}` parameter must be set, "
-                    f"it must be one of: {', '.join(self._labels_orders)}.",
+                    f"it must be one of: {', '.join(self._labels_orders)}."
                 )
                 logger.error(msg)
                 raise ValueError(msg)
@@ -333,7 +347,7 @@ class _BatchWriter(_Writer, ABC):
             if getattr(self, order) not in self._labels_orders:
                 msg = (
                     f"A batch writer `{order}` parameter cannot be `{getattr(self, order)}`, "
-                    f"it must be one of: {', '.join(self._labels_orders)}.",
+                    f"it must be one of: {', '.join(self._labels_orders)}."
                 )
                 logger.error(msg)
                 raise ValueError(msg)
@@ -344,7 +358,7 @@ class _BatchWriter(_Writer, ABC):
         if self.labels_order == "None" and (self.node_labels_order == "None" or self.edge_labels_order == "None"):
             msg = (
                 "You have to set either `labels_order` or "
-                "both `node_labels_order` and `edge_labels_order`."
+                "both `node_labels_order` and `edge_labels_order`. "
                 "Current setting:\n"
                 f"- labels_order = `{self.labels_order}`\n"
                 f"- node_labels_order = `{self.node_labels_order}`\n"
@@ -369,7 +383,7 @@ class _BatchWriter(_Writer, ABC):
                 logger.info(msg)
 
             if self.edge_labels_order == "None":
-                msg = f"`node_labels_order` set to `labels_order`=`{self.labels_order}`."
+                msg = f"`edge_labels_order` set to `labels_order`=`{self.labels_order}`."
                 self.edge_labels_order = self.labels_order
                 logger.info(msg)
 
@@ -399,6 +413,48 @@ class _BatchWriter(_Writer, ABC):
             return "\t", "\\t"
 
         return delimiter, delimiter
+
+    def _get_node_table_column_names(self, label: str, prop_dict: dict):
+        """Return target-specific column names for a node data table.
+
+        Subclasses use this to provide either header fields or column names,
+        including the target's required identifier and label columns.
+
+        Args:
+        ----
+            label (str): the primary (ontology) label of the node
+
+            prop_dict (dict): Mapping of property names to their declared
+                data types.
+
+        Returns:
+        -------
+            list | None: Column names in the order of the written values, or
+                ``None`` if this is not applicable.
+
+        """
+        return
+
+    def _get_edge_table_column_names(self, label: str, prop_dict: dict):
+        """Return target-specific column names for an edge data table.
+
+        Subclasses use this to provide either header fields or column names,
+        including the target's required source, target, and type columns.
+
+        Args:
+        ----
+            label (str): the primary (ontology) label of the node
+
+            prop_dict (dict): Mapping of property names to their declared
+                data types.
+
+        Returns:
+        -------
+            list | None: Column names in the order of the written values, or
+                ``None`` if this is not applicable.
+
+        """
+        return
 
     def write_nodes(self, nodes, batch_size: int = int(1e6), force: bool = False):
         """Write nodes and their headers.
@@ -554,6 +610,149 @@ class _BatchWriter(_Writer, ABC):
 
         return all_labels
 
+    def _get_node_property_types(self, node, label: str) -> dict:
+        """Determine the property names and types of a single node.
+
+        Properties are taken from the schema configuration if the label is
+        configured, otherwise they are inferred from the node itself
+        (schemaless input). The returned dict maps property name to a type
+        string and is used both to build the CSV header and to assign the node
+        to a property-signature group.
+
+        Args:
+        ----
+            node: the BioCypherNode to inspect
+
+            label (str): the primary (ontology) label of the node
+
+        Returns:
+        -------
+            dict: property name -> type string
+
+        """
+        # get properties from config if present
+        if label in self.translator.ontology.mapping.extended_schema:
+            cprops = self.translator.ontology.mapping.extended_schema.get(label).get(
+                "properties",
+            )
+        else:
+            cprops = None
+
+        if cprops:
+            d = dict(cprops)
+
+            # add id and preferred id to properties; these are
+            # created in node creation (`_create.BioCypherNode`)
+            d["id"] = "str"
+            d["preferred_id"] = "str"
+
+            # add strict mode properties
+            if self.strict_mode:
+                d["source"] = "str"
+                d["version"] = "str"
+                d["licence"] = "str"
+
+        else:
+            d = dict(node.get_properties())
+            # encode property type
+            for k, v in d.items():
+                if v is not None:
+                    if isinstance(v, list):
+                        elem_type = type(v[0]).__name__ if v else "str"
+                        d[k] = f"{elem_type}[]"
+                    else:
+                        d[k] = type(v).__name__
+
+        return d
+
+    def _existing_header_property_names(self, group_key: str) -> set | None:
+        """Read the property names of a group's header file already on disk.
+
+        Used to reconcile against output written by a previous writer instance
+        pointing at the same directory (e.g. a schema change applied by
+        re-instantiating BioCypher for the next batch, which produces a fresh
+        writer with empty in-memory group state). Returns the set of property
+        column names, or ``None`` if no header file exists for the group.
+
+        Args:
+        ----
+            group_key (str): the group key whose header file to inspect
+
+        Returns:
+        -------
+            set | None: property column names, or None if no header exists
+
+        """
+        pascal = self.translator.name_sentence_to_pascal(parse_label(group_key))
+        header_path = os.path.join(self.outdir, f"{pascal}-header.csv")
+
+        if not os.path.exists(header_path):
+            return None
+
+        with open(header_path, encoding="utf-8") as f:
+            first_line = f.readline().strip()
+
+        # tokens look like ":ID", "name", "score:double", ":LABEL"; the
+        # property name is the part before the (optional) ":type" suffix, and
+        # the ":ID"/":LABEL" sentinels have an empty name and are dropped
+        names = {token.split(":")[0] for token in first_line.split(self.delim)}
+        names.discard("")
+        return names
+
+    def _get_node_group_key(self, label: str, prop_dict: dict) -> str:
+        """Assign a node to an output group based on its property signature.
+
+        Nodes that share the same set of properties and types are written to
+        the same group (header + part files + import call entry). The first
+        signature seen for a label keeps the plain label as its key, so the
+        common case (schema-configured or homogeneous data) is unchanged and
+        produces the same single header as before. Additional signatures get a
+        distinct, file-name-safe suffix.
+
+        Candidate group keys are also checked against header files already on
+        disk: if the plain label (or a suffixed key) is already occupied by a
+        different property set written by a previous writer instance, the next
+        free key is used instead. This prevents a schema change applied between
+        batches -- which builds a new writer with empty in-memory state -- from
+        overwriting a prior batch's header and leaving it inconsistent with its
+        part files.
+
+        Args:
+        ----
+            label (str): the primary (ontology) label of the node
+
+            prop_dict (dict): property name -> type string for the node
+
+        Returns:
+        -------
+            str: the group key to use for buffering, file naming and headers
+
+        """
+        # order-invariant, type-aware signature
+        signature = tuple(sorted(prop_dict.items()))
+        groups = self._node_property_groups[label]
+
+        if signature in groups:
+            return groups[signature]
+
+        # find the first candidate key that is neither claimed in-memory for a
+        # different signature nor occupied on disk by a different property set.
+        # Cross-instance reconciliation is by property-name set only (types are
+        # not fully recoverable from a header file); a same-columns/different-
+        # types change reuses the group and overwrites its header.
+        prop_names = set(prop_dict.keys())
+        index = 0
+        while True:
+            candidate = label if index == 0 else f"{label} group{index}"
+            if candidate not in groups.values():
+                existing = self._existing_header_property_names(candidate)
+                if existing is None or existing == prop_names:
+                    break
+            index += 1
+
+        groups[signature] = candidate
+        return candidate
+
     def _write_node_data(self, nodes, batch_size, force: bool = False):
         """Write biocypher nodes to CSV.
 
@@ -642,71 +841,41 @@ class _BatchWriter(_Writer, ABC):
                 logger.warning(f"Node {label} has no id; skipping.")
                 return True
 
-            if label not in bins:
-                # start new list
-                bins[label].append(node)
-                bin_l[label] = 1
+            # determine the node's property types and route it to the output
+            # group for its property signature. Schema-configured or otherwise
+            # homogeneous data yields a single group per label (identical to
+            # the previous behaviour); schemaless data with varying property
+            # sets is split into one group per distinct set, so each part file
+            # conforms to its own header instead of raising a mismatch error.
+            d = self._get_node_property_types(node, label)
+            gkey = self._get_node_group_key(label, d)
 
-                # get properties from config if present
-                if label in self.translator.ontology.mapping.extended_schema:
-                    cprops = self.translator.ontology.mapping.extended_schema.get(label).get(
-                        "properties",
-                    )
-                else:
-                    cprops = None
-                if cprops:
-                    d = dict(cprops)
+            if gkey not in bins:
+                # start new list for this group
+                bins[gkey].append(node)
+                bin_l[gkey] = 1
 
-                    # add id and preferred id to properties; these are
-                    # created in node creation (`_create.BioCypherNode`)
-                    d["id"] = "str"
-                    d["preferred_id"] = "str"
-
-                    # add strict mode properties
-                    if self.strict_mode:
-                        d["source"] = "str"
-                        d["version"] = "str"
-                        d["licence"] = "str"
-
-                else:
-                    d = dict(node.get_properties())
-                    # encode property type
-                    for k, v in d.items():
-                        if v is not None:
-                            if isinstance(v, list):
-                                elem_type = type(v[0]).__name__ if v else "str"
-                                d[k] = f"{elem_type}[]"
-                            else:
-                                d[k] = type(v).__name__
-                # else use first encountered node to define properties for
-                # checking; could later be by checking all nodes but much
-                # more complicated, particularly involving batch writing
-                # (would require "do-overs"). for now, we output a warning
-                # if node properties diverge from reference properties (in
-                # write_single_node_list_to_file) TODO if it occurs, ask
-                # user to select desired properties and restart the process
-
-                reference_props[label] = d
-                labels[label] = self._get_all_labels(label, self.node_labels_order, force)
+                reference_props[gkey] = d
+                labels[gkey] = self._get_all_labels(label, self.node_labels_order, force)
 
             else:
                 # add to list
-                bins[label].append(node)
-                bin_l[label] += 1
-                if not bin_l[label] < batch_size:
+                bins[gkey].append(node)
+                bin_l[gkey] += 1
+                if not bin_l[gkey] < batch_size:
                     # batch size controlled here
                     passed = self._write_single_node_list_to_file(
-                        bins[label],
-                        label,
-                        reference_props[label],
-                        labels[label],
+                        bins[gkey],
+                        gkey,
+                        reference_props[gkey],
+                        labels[gkey],
                     )
 
                     if not passed:
                         return False
 
-                    bins[label] = []
-                    bin_l[label] = 0
+                    bins[gkey] = []
+                    bin_l[gkey] = 0
 
             return True
 
@@ -715,26 +884,23 @@ class _BatchWriter(_Writer, ABC):
             if empty:
                 return True
 
-            # after generator depleted, write remainder of bins
-            for label, nl in bins.items():
+            # after generator depleted, write remainder of bins (keyed by
+            # property-signature group, see consume())
+            for gkey, nl in bins.items():
                 passed = self._write_single_node_list_to_file(
                     nl,
-                    label,
-                    reference_props[label],
-                    labels[label],
+                    gkey,
+                    reference_props[gkey],
+                    labels[gkey],
                 )
 
                 if not passed:
                     return False
 
-            # use complete bin list to write header files
-            # TODO if a node type has varying properties
-            # (ie missingness), we'd need to collect all possible
-            # properties in the generator pass
-
-            # save config or first-node properties to instance attribute
-            for label in reference_props:
-                self.node_property_dict[label] = reference_props[label]
+            # one header per group; groups with varying property sets were
+            # already separated in consume(), so each header matches its parts
+            for gkey in reference_props:
+                self.node_property_dict[gkey] = reference_props[gkey]
 
             return True
 
@@ -747,10 +913,10 @@ class _BatchWriter(_Writer, ABC):
         prop_dict: dict,
         labels: str,
     ):
-        """Write a list of biocypher nodes to a CSV file.
+        """Write a list of biocypher nodes to a CSV or Parquet file.
 
         This function takes one list of biocypher nodes and writes them
-        to a Neo4j admin import compatible CSV file.
+        to a Neo4j admin import compatible CSV or Parquet file.
 
         Args:
         ----
@@ -770,8 +936,9 @@ class _BatchWriter(_Writer, ABC):
             logger.error("Nodes must be passed as type BioCypherNode.")
             return False
 
-        # from list of nodes to list of strings
-        lines = []
+        # from list of nodes to rows
+        # (lines in string for CSV or dict for Parquet)
+        rows = []
 
         for n in node_list:
             # check for deviations in properties
@@ -796,39 +963,48 @@ class _BatchWriter(_Writer, ABC):
                 )
                 return False
 
-            line = [n.get_id()]
+            if self.file_format == "parquet":
+                rows.append(
+                    [
+                        n.get_id(),
+                        *(n_props.get(k) for k in prop_dict),
+                        labels,
+                    ],
+                )
+            else:
+                line = [n.get_id()]
 
-            if ref_props:
-                plist = []
-                # make all into strings, put actual strings in quotes
-                for k, v in prop_dict.items():
-                    p = n_props.get(k)
-                    if p is None:  # TODO make field empty instead of ""?
-                        plist.append("")
-                    elif v in ["bool", "boolean"]:
-                        plist.append(str(p).lower())
-                    elif v in [
-                        "int",
-                        "integer",
-                        "long",
-                        "float",
-                        "double",
-                        "dbl",
-                    ]:
-                        plist.append(str(p))
-                    elif isinstance(p, list):
-                        plist.append(self._write_array_string(p))
-                    else:
-                        plist.append(self._quote_string(str(p)))
+                if ref_props:
+                    plist = []
+                    # make all into strings, put actual strings in quotes
+                    for k, v in prop_dict.items():
+                        p = n_props.get(k)
+                        if p is None:  # TODO make field empty instead of ""?
+                            plist.append("")
+                        elif v in ["bool", "boolean"]:
+                            plist.append(str(p).lower())
+                        elif v in [
+                            "int",
+                            "integer",
+                            "long",
+                            "float",
+                            "double",
+                            "dbl",
+                        ]:
+                            plist.append(str(p))
+                        elif isinstance(p, list):
+                            plist.append(self._write_array_string(map(str, p)))
+                        else:
+                            plist.append(self._quote_string(str(p)))
 
-                line.append(self.delim.join(plist))
-            line.append(labels)
+                    line.append(self.delim.join(plist))
+                line.append(labels)
 
-            lines.append(self.delim.join(line) + "\n")
+                rows.append(self.delim.join(line) + "\n")
 
         # avoid writing empty files
-        if lines:
-            self._write_next_part(label, lines)
+        if rows:
+            self._write_next_part(label, rows, self._get_node_table_column_names(label, prop_dict))
 
         return True
 
@@ -1058,7 +1234,7 @@ class _BatchWriter(_Writer, ABC):
             return False
 
         # from list of edges to list of strings
-        lines = []
+        rows = []
         for e in edge_list:
             # check for deviations in properties
             # edge properties
@@ -1080,28 +1256,6 @@ class _BatchWriter(_Writer, ABC):
                     f"All edge properties: {e_keys}.",
                 )
                 return False
-
-            plist = []
-            # make all into strings, put actual strings in quotes
-            for k, v in prop_dict.items():
-                p = e_props.get(k)
-                if p is None:  # TODO make field empty instead of ""?
-                    plist.append("")
-                elif v in ["bool", "boolean"]:
-                    plist.append(str(p).lower())
-                elif v in [
-                    "int",
-                    "integer",
-                    "long",
-                    "float",
-                    "double",
-                    "dbl",
-                ]:
-                    plist.append(str(p))
-                elif isinstance(p, list):
-                    plist.append(self._write_array_string(p))
-                else:
-                    plist.append(self._quote_string(str(p)))
 
             entries = [e.get_source_id()]
 
@@ -1135,24 +1289,52 @@ class _BatchWriter(_Writer, ABC):
                 entries.append(e.get_id() or "")
 
             if ref_props:
-                entries.append(self.delim.join(plist))
+                if self.file_format == "parquet":
+                    entries.extend(e_props.get(k) for k in prop_dict)
+                else:
+                    plist = []
+                    # make all into strings, put actual strings in quotes
+                    for k, v in prop_dict.items():
+                        p = e_props.get(k)
+                        if p is None:  # TODO make field empty instead of ""?
+                            plist.append("")
+                        elif v in ["bool", "boolean"]:
+                            plist.append(str(p).lower())
+                        elif v in [
+                            "int",
+                            "integer",
+                            "long",
+                            "float",
+                            "double",
+                            "dbl",
+                        ]:
+                            plist.append(str(p))
+                        elif isinstance(p, list):
+                            plist.append(self._write_array_string(map(str, p)))
+                        else:
+                            plist.append(self._quote_string(str(p)))
+
+                    entries.append(self.delim.join(plist))
 
             entries.append(e.get_target_id())
 
             all_labels = self._get_all_labels(label, self.edge_labels_order)
             entries.append(all_labels)
 
-            lines.append(
-                self.delim.join(entries) + "\n",
-            )
+            if self.file_format == "parquet":
+                rows.append(entries)
+            else:
+                rows.append(
+                    self.delim.join(entries) + "\n",
+                )
 
         # avoid writing empty files
-        if lines:
-            self._write_next_part(label, lines)
+        if rows:
+            self._write_next_part(label, rows, self._get_edge_table_column_names(label, prop_dict))
 
         return True
 
-    def _write_next_part(self, label: str, lines: list):
+    def _write_next_part(self, label: str, rows: list, column_names: list | None):
         """Write a list of strings to a new part file.
 
         Args:
@@ -1161,18 +1343,23 @@ class _BatchWriter(_Writer, ABC):
             representation sentence case -> needs to become PascalCase
             for disk representation
 
-            lines (list): list of strings to be written
+            rows (list): list of rows to be written
+
+            column_names (list | None): Names for columns, ordered to
+                match the values in each row. May not be applicable.
 
         Returns:
         -------
-            bool: The return value. True for success, False otherwise.
+            None
 
         """
         # translate label to PascalCase
         label_pascal = self.translator.name_sentence_to_pascal(parse_label(label))
 
+        extension = "parquet" if self.file_format == "parquet" else "csv"
+
         # list files in self.outdir
-        files = glob.glob(os.path.join(self.outdir, f"{label_pascal}-part*.csv"))
+        files = glob.glob(os.path.join(self.outdir, f"{label_pascal}-part*.{extension}"))
         # find file with highest part number
         if not files:
             next_part = 0
@@ -1188,16 +1375,37 @@ class _BatchWriter(_Writer, ABC):
         # write to file
         padded_part = str(next_part).zfill(3)
         logger.info(
-            f"Writing {len(lines)} entries to {label_pascal}-part{padded_part}.csv",
+            f"Writing {len(rows)} entries to {label_pascal}-part{padded_part}.{extension}",
         )
 
         # store name only in case import_call_file_prefix is set
-        part = f"{label_pascal}-part{padded_part}.csv"
+        part = f"{label_pascal}-part{padded_part}.{extension}"
         file_path = os.path.join(self.outdir, part)
 
-        with open(file_path, "w", encoding="utf-8") as f:
-            # concatenate with delimiter
-            f.writelines(lines)
+        if self.file_format == "parquet":
+            import pyarrow as pa  # noqa: PLC0415
+            import pyarrow.parquet as pq  # noqa: PLC0415
+
+            columns = [[] for _ in range(len(rows[0]))]
+            for row in rows:
+                for i, val in enumerate(row):
+                    columns[i].append(val)
+
+            try:
+                table = pa.table(dict(zip(column_names, columns, strict=True)))
+            except pa.ArrowInvalid as exc:
+                msg = (
+                    f"Cannot write Parquet for `{label}`: a property mixes incompatible value "
+                    f"types ({exc}). Fix the offending values, or set `file_format: csv` in the "
+                    f"`neo4j` section of your BioCypher config."
+                )
+                logger.error(msg)
+                raise ValueError(msg) from exc
+            pq.write_table(table, file_path, compression="zstd")
+        else:
+            with open(file_path, "w", encoding="utf-8") as f:
+                # concatenate with delimiter
+                f.writelines(rows)
 
         if not self.parts.get(label):
             self.parts[label] = [part]
@@ -1242,7 +1450,8 @@ def parse_label(label: str) -> str:
     """Check if the label is compliant with Neo4j naming conventions.
 
     Check against https://neo4j.com/docs/cypher-manual/current/syntax/naming/,
-    and if not compliant, remove non-compliant characters.
+    and if not compliant, remove non-compliant characters. Dots are replaced
+    with underscores to avoid the need for backtick escaping in Cypher queries.
 
     Args:
     ----
@@ -1251,9 +1460,11 @@ def parse_label(label: str) -> str:
         str: The compliant label
 
     """
-    # Check if the name contains only alphanumeric characters, underscore, or dollar sign
-    # and dot (for class hierarchy of BioCypher)
-    allowed_chars = r"a-zA-Z0-9_$ ."
+    # Replace dots with underscores to avoid backtick-escaping requirements in Neo4j
+    label = label.replace(".", "_")
+
+    # Check if the name contains only alphanumeric characters, underscore, dollar sign, or space
+    allowed_chars = r"a-zA-Z0-9_$ "
     matches = re.findall(f"[{allowed_chars}]", label)
     non_matches = re.findall(f"[^{allowed_chars}]", label)
     if non_matches:

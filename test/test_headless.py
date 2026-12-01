@@ -166,3 +166,17 @@ def test_head_ontology_not_in_required_config():
     assert "head_ontology" not in REQUIRED_CONFIG
     # The other mandatory keys must still be enforced.
     assert {"dbms", "offline", "strict_mode"}.issubset(set(REQUIRED_CONFIG))
+
+
+def test_bc_headless_summary_does_not_raise(headless_config, caplog):
+    """summary() must skip the ontology tree in headless mode (#608)."""
+    bc = BioCypher(
+        biocypher_config_path=str(headless_config),
+        schema_config_path=SCHEMA_CONFIG,
+    )
+    bc.write_nodes([("p1", "protein", {}), ("p1", "protein", {})])
+
+    bc.summary()  # must not raise NotImplementedError
+
+    assert "headless" in caplog.text
+    assert "protein" in bc._deduplicator.duplicate_entity_types

@@ -1,4 +1,31 @@
+---
+tags:
+    - tutorial
+    - beginner
+    - legacy
+---
+
 # Tutorial - Basics
+
+!!! warning "Legacy tutorial"
+    This tutorial is tagged `legacy`: it documents an older BioCypher workflow, is **not
+    guaranteed to work with the current BioCypher release**, and is excluded from the
+    [tutorial catalog](catalog.md). It is scheduled for review and refactoring. In the
+    meantime, see the
+    [Hands-on Protein Graphs with BioCypher and Neo4j](tutorial_basics_neo4j_offline/tutorial_004_neo4j_offline.md)
+    tutorial for an up-to-date, end-to-end walkthrough.
+
+**Level:** Beginner (Hands-on track)  
+**Who is this for?** Developers with basic Python knowledge who want to build their first BioCypher knowledge graph using the full extract-transform-load pipeline.  
+**What you will do:** A small knowledge graph of simulated proteins and interactions, written either as Neo4j-ready CSV files or as Pandas DataFrames.  
+**Estimated time:** 30–45 minutes.  
+
+By the end of this tutorial you will be able to:
+
+- Instantiate the legacy `BioCypher` interface with configuration files.
+- Create a simple adapter (data stream) that yields node and edge tuples.
+- Configure a minimal `schema_config.yaml` to map input labels to ontology-backed classes.
+- Run BioCypher in offline mode and inspect the generated output.
 
 The main purpose of BioCypher is to facilitate the pre-processing of biomedical
 data to save development time in the maintenance of curated knowledge graphs
@@ -22,6 +49,18 @@ format. The first uses a CSV output format to write files suitable for Neo4j
 admin import, and the second creates an in-memory collection of Pandas
 dataframes. You can find both in the `tutorial` directory of the BioCypher
 repository; the Pandas version of each tutorial step is suffixed with `_pandas`.
+
+!!! info "Code mapping for this tutorial"
+    The runnable code for this tutorial lives in the `tutorial` directory of the
+    BioCypher repository:
+
+    - Step 1 – Adding data: `tutorial/01__basic_import.py`, `tutorial/01_schema_config.yaml`, `tutorial/01_biocypher_config.yaml`
+    - Step 2 – Merging data: `tutorial/02__merge.py`, `tutorial/02_schema_config.yaml`, `tutorial/02_biocypher_config.yaml`
+    - Step 3 – Implicit subclasses: `tutorial/03__implicit_subclass.py`, `tutorial/03_schema_config.yaml`, `tutorial/03_biocypher_config.yaml`
+    - Step 4 – Properties and inheritance: `tutorial/04__properties.py`, `tutorial/04_schema_config.yaml`, `tutorial/04_biocypher_config.yaml`
+      and `tutorial/05__property_inheritance.py`, `tutorial/05_schema_config.yaml`, `tutorial/05_biocypher_config.yaml`
+    - Step 5 – Relationships: `tutorial/06__relationships.py`, `tutorial/06_schema_config.yaml`, `tutorial/06_biocypher_config.yaml`
+    - Step 6 – Synonyms (used in the ontologies tutorial): `tutorial/07__synonyms.py`, `tutorial/07_schema_config.yaml`, `tutorial/07_biocypher_config.yaml`
 
 !!! info "Neo4j"
 	While you can use the files generated to create an actual Neo4j database, it
@@ -368,11 +407,15 @@ Thus, it is often desirable to filter out properties that are not needed to
 save time, disk space, and memory.
 
 !!! note "Note"
-	Maintaining consistent properties per entity type is particularly important
-	when using the admin import feature of Neo4j, which requires consistency
-	between the header and data files. Properties that are introduced into only
-	some of the rows will lead to column misalignment and import failure. In
-	"online mode", this is not an issue.
+	Maintaining consistent properties per entity type is important for a clean,
+	single-file-per-type import. When you designate properties in the schema
+	configuration, BioCypher enforces them: every node of that type gets the same
+	columns (missing values are filled with `None`), producing one header and one
+	set of part files. For labels that are **not** configured in the schema,
+	properties are inferred per node; if different nodes carry different property
+	sets, BioCypher routes each distinct set to its own header/part group (see
+	[Varying property sets](#varying-property-sets)) rather than misaligning one
+	shared header. In "online mode", this is not a concern.
 
 We will take a look at how to handle property selection in BioCypher in a
 way that is flexible and easy to maintain.
@@ -477,6 +520,37 @@ parent class) or replaced by the parent class properties (if they are present).
 	We now create three separate data files, all of which are children of the
 	`protein` class; two implicit children (`uniprot.protein` and `entrez.protein`)
 	and one explicit child (`protein isoform`).
+
+### Varying property sets
+
+Designating properties in the schema is the recommended way to keep an entity
+type consistent. When a label is **not** configured in the schema, BioCypher
+cannot enforce a fixed column set, so it infers the properties (names and types)
+from each node. If all nodes of that label carry the same properties, the result
+is a single header and part file, exactly as before.
+
+If different nodes of the same label carry different property sets, BioCypher no
+longer misaligns a single shared header. Instead it groups nodes by their
+property signature and writes one header/part group per signature. The first
+signature encountered keeps the plain label file names (e.g.
+`Protein-header.csv`, `Protein-part000.csv`); each further signature gets a
+suffixed group (`ProteinGroup1-header.csv`, `ProteinGroup1-part000.csv`, and so
+on). All groups for the label are referenced in the import call, so the import
+still succeeds and each part file matches its own header. Property order does not
+matter (the signature is order-invariant), but a difference in property *types*
+(e.g. an integer `age` in one node and a string `age` in another) does open a
+separate group, because the resulting CSV headers differ.
+
+This also holds across batches. Because a schema change is applied by
+re-instantiating BioCypher (the schema is bound at construction), a second batch
+runs with a fresh writer. When that writer's output directory already contains
+headers from an earlier batch, it reconciles against them: a batch whose property
+set matches an existing header appends to that group, while a batch with a
+changed property set opens a new group instead of overwriting the earlier
+header. Cross-batch reconciliation compares property *names* only, so a batch
+that keeps the same columns but changes a property's type will reuse the existing
+group and overwrite its header; if you need that distinction preserved, write the
+batches to separate output directories.
 
 ## Section 4: Handling relationships
 
