@@ -44,4 +44,7 @@ jobs:
       uses: ./.github/actions/test_coverage
       with:
         token: ${{ secrets.GITHUB_TOKEN }}
-      if: github.ref == 'refs/heads/main'
+      # Skip when called from release-please: the push-triggered run on the
+      # same commit already publishes the badge, and two concurrent pushes to
+      # the coverage branch make one of them fail.
+      if: github.ref == 'refs/heads/main' && !inputs.ref
