@@ -626,7 +626,18 @@ class BioCypher:
 
         Get the set of duplicate nodes and edges encountered and print them to
         the logger.
+
+        In modes that do not deduplicate on the client side (e.g. online
+        Neo4j, where the database merges entities), no deduplicator exists;
+        in that case a message is logged instead of raising.
         """
+        if self._deduplicator is None:
+            logger.info(
+                "No duplicate information available: no deduplicator was used "
+                "in this run (e.g. online Neo4j mode, or nothing written yet).",
+            )
+            return
+
         ntypes, nids = self._deduplicator.get_duplicate_nodes()
 
         if len(nids) > 0:
@@ -808,8 +819,15 @@ class BioCypher:
         """Call convenience and reporting methods.
 
         Shows ontology structure and logs duplicates and missing input types.
+        In headless mode (`head_ontology: null`) there is no ontology tree to
+        show, so that step is skipped with a log message.
         """
-        self.show_ontology_structure()
+        if isinstance(self._get_ontology(), NullOntology):
+            logger.info(
+                "Skipping ontology structure in summary: not available in headless mode (`head_ontology: null`).",
+            )
+        else:
+            self.show_ontology_structure()
         self.log_duplicates()
         self.log_missing_input_labels()
 
