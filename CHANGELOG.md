@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.18.0](https://github.com/biocypher/biocypher/compare/biocypher-v0.17.0...biocypher-v0.18.0) (2026-12-01)
+
+
+### Features
+
+* add an script to build dynamically the catalog of tutorial when mkdocs start ([2b970fa](https://github.com/biocypher/biocypher/commit/2b970fa091aae43b73ef297decc8efade073b39e))
+* **translate:** deprecate label_as_edge; add synonym_for support for edges ([#516](https://github.com/biocypher/biocypher/issues/516)) ([dd1c748](https://github.com/biocypher/biocypher/commit/dd1c7484826e66a7f14f5f93ef1d2ac5983c3004))
+
+
+### Bug Fixes
+
+* **core:** make summary() safe in online Neo4j and headless modes ([#612](https://github.com/biocypher/biocypher/issues/612)) ([6ead363](https://github.com/biocypher/biocypher/commit/6ead3639f83e9844432c8697a68c7f55ad5cd888)), closes [#607](https://github.com/biocypher/biocypher/issues/607) [#608](https://github.com/biocypher/biocypher/issues/608)
+* **core:** reuse the online driver across writes ([#609](https://github.com/biocypher/biocypher/issues/609)) ([55e5460](https://github.com/biocypher/biocypher/commit/55e5460b7509e63f3171ce49d08795fc5109a497)), closes [#606](https://github.com/biocypher/biocypher/issues/606)
+* **rdf,owl:** write falsy property values instead of dropping them ([#589](https://github.com/biocypher/biocypher/issues/589)) ([9af43af](https://github.com/biocypher/biocypher/commit/9af43af95cfcc5932e7a7d9539f6f4ed5f4dbdb9)), closes [#587](https://github.com/biocypher/biocypher/issues/587)
+
+
+### Documentation
+
+* document head_ontology: null (headless mode) in config reference ([#610](https://github.com/biocypher/biocypher/issues/610)) ([3a75a85](https://github.com/biocypher/biocypher/commit/3a75a856d403e86f82812b456c8cf5c9842dca85))
+* document label_as_edge deprecation and synonym_for for edges ([#613](https://github.com/biocypher/biocypher/issues/613)) ([aa87046](https://github.com/biocypher/biocypher/commit/aa870464ececa9619632e80cc80065fbf78abdfc))
+* update tutorial002 to match 0.17 ([#611](https://github.com/biocypher/biocypher/issues/611)) ([f449be5](https://github.com/biocypher/biocypher/commit/f449be5a8240c5753de9dd4290e0f80732240d6a))
+
 ## [0.17.0](https://github.com/biocypher/biocypher/compare/biocypher-v0.16.0...biocypher-v0.17.0) (2026-08-14)
 
 
