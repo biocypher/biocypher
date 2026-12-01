@@ -52,7 +52,7 @@ These are by design, but they hide adapter errors, so check for them explicitly.
 - `properties` written as a YAML list raises `AttributeError: Properties for type ... should be a dictionary`.
 - Neo4j offline: `edge_labels_order` other than `Leaves` is reset to `Leaves` with a warning.
 - Neo4j Community Edition: set `multi_db: false`.
-- `preferred_id` and `label_in_input` are deprecated in the schema; use `namespace` and `input_label`. `label_as_edge` logs a future-deprecation warning.
+- `preferred_id` and `label_in_input` are deprecated in the schema; use `namespace` and `input_label`. `label_as_edge` is deprecated and raises a `DeprecationWarning`; name the class after the edge label and use `synonym_for` instead.
 
 ## APIs that do not exist
 

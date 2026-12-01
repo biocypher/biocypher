@@ -46,8 +46,8 @@ protein protein interaction:
 - `exclude_properties`: property name or list of names to drop.
 - `namespace`: identifier namespace (`uniprot`, `hgnc`, ...). Stored in the `preferred_id` field of each node. `preferred_id` is the deprecated name and triggers a `DeprecationWarning`. If neither is given, the value is `"id"`.
 - `source`, `target` (edges): the node classes at either end. Informational for single values (BioCypher does not check edge endpoints against them). A list in `source` creates one virtual child class per entry (see "Lists").
-- `synonym_for`: name of an ontology class this class replaces; the ontology node is relabelled to this class name.
-- `label_as_edge` (edges): overrides the output relationship label, e.g. `INTERACTS_WITH`. BioCypher logs that it will be deprecated; prefer a class name that gives the wanted label.
+- `synonym_for`: name of one existing ontology class this class replaces; the ontology node is relabelled to this class name and keeps its ancestors. Works for nodes and edges. To get an edge label such as `PERTURBED_IN_DISEASE`, use it as the class name and set `synonym_for: gene to disease association`.
+- `label_as_edge` (edges): deprecated; raises a `DeprecationWarning`. It overrides the output relationship label, but the new label is not in the ontology, so ancestor look-ups fail. Use `synonym_for` as above.
 - Custom keys are allowed and ignored by BioCypher.
 
 ## Class names and output labels

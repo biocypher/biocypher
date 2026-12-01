@@ -312,6 +312,24 @@ complex:
   # ...
 ```
 
+The same works for relationships. Graph databases often name relationship types
+as uppercase verbs, such as `PERTURBED_IN_DISEASE`. To use such a name for the
+Biolink class `gene to disease association`, make it the schema key and point
+`synonym_for` to the ontology class:
+
+```yaml title="schema_config.yaml"
+PERTURBED_IN_DISEASE:
+  synonym_for: gene to disease association
+  represented_as: edge
+  input_label: [protein_disease, gene_disease]
+  # ...
+```
+
+This replaces the deprecated `label_as_edge` field. `label_as_edge` changed only
+the label in the output, so the relationship type was no longer connected to its
+ontology class and its ancestors could not be resolved. With `synonym_for`, the
+ontology class itself is renamed and stays in the hierarchy.
+
 Importantly, BioCypher preserves these mappings to enable compatibility between
 different structural instantiations of the ontology (or combination of
 ontologies). All entities that are mapped to ontology classes in any way can be

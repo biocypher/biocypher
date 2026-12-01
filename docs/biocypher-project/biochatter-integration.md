@@ -32,7 +32,7 @@ The generated schema info includes:
 - **`present_in_knowledge_graph: true/false`** -- marks which entities were actually
   written during the build
 - **`is_relationship: true/false`** -- indicates whether an entity is a relationship
-  (important when relationships are represented as nodes via `label_as_edge`)
+  (important when relationships are represented as nodes via `represented_as: node`)
 
 ### Usage
 

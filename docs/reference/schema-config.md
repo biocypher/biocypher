@@ -115,7 +115,7 @@ ligand receptor interaction:
   - A reference to another entity, such as `gene` or `pairwise gene to gene interaction`.
 
 ### `label_as_edge`
-- **Description:** Indicates the label to be used in the output graph if the entity is represented as an edge. Used to override the default name (PascalCase conversion of the class). Typical use case: adhere to labelled property graph naming scheme (uppercase verbs). Only applied to edges.
+- **Description:** **Deprecated** since 0.18.0; BioCypher raises a `DeprecationWarning`. Sets the relationship label in the output graph for an entity represented as an edge, overriding the default (PascalCase conversion of the class name). The relabelled edge type is not connected to the ontology, so ancestor look-ups for it fail. Use [`synonym_for`](#synonym_for) on an entry named after the desired label instead.
 - **Possible values:**
   - A string describing the edge label, for instance, `PERTURBED_IN` or `TARGETS`.
 
@@ -145,9 +145,21 @@ ligand receptor interaction:
   - A reference to an entity, such as `transcription factor`.
 
 ### `synonym_for`
-- **Description:** Indicates that this entity or property serves as a synonym for another term or entity.
+- **Description:** Renames an existing ontology class to the name of this schema entry. The renamed class keeps its place in the ontology hierarchy, so ancestors are still resolved. Works for nodes and for edges. For edges, this replaces `label_as_edge`: name the entry after the desired relationship label and point `synonym_for` to the ontology class.
 - **Possible values:**
-  - A string or list of strings representing alternative names, such as `[TF, transcription regulator]`.
+  - The name of one class that exists in the ontology, such as `macromolecular complex` or `gene to disease association`.
+
+```yaml title="Example: synonym for a node and for an edge"
+complex:
+  synonym_for: macromolecular complex
+  represented_as: node
+  input_label: complex
+
+PERTURBED_IN_DISEASE:
+  synonym_for: gene to disease association
+  represented_as: edge
+  input_label: [protein_disease, gene_disease]
+```
 
 ### `target`
 - **Description:** [optional] For relationships (edges), defines the destination entity in the relationship.
