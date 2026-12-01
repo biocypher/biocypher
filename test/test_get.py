@@ -179,6 +179,40 @@ def test_download_file(mock_retrieve, downloader):
     assert mock_retrieve.call_count == 2
 
 
+@patch("biocypher._get.pooch.retrieve", side_effect=_mock_retrieve)
+def test_cache_hit_keeps_download_date(mock_retrieve, tmp_path):
+    """Serving from cache must not reset the download date used for expiry."""
+    downloader = Downloader(cache_dir=str(tmp_path))
+    resource = FileDownload(
+        "test_resource",
+        "https://github.com/biocypher/biocypher/raw/main/biocypher/_config/test_config.yaml",
+        lifetime=7,
+    )
+    start = datetime.now()
+
+    class FakeDatetime(datetime):
+        offset = timedelta(0)
+
+        @classmethod
+        def now(cls, tz=None):
+            return start + cls.offset
+
+    with patch("biocypher._get.datetime", FakeDatetime):
+        downloader.download(resource)
+        download_date = downloader.cache_dict["test_resource"]["date_downloaded"]
+
+        # day 4: still valid, served from cache without touching the record
+        FakeDatetime.offset = timedelta(days=4)
+        downloader.download(resource)
+        assert mock_retrieve.call_count == 1
+        assert downloader.cache_dict["test_resource"]["date_downloaded"] == download_date
+
+        # day 8: the file is older than its 7-day lifetime
+        FakeDatetime.offset = timedelta(days=8)
+        downloader.download(resource)
+        assert mock_retrieve.call_count == 2
+
+
 @pytest.mark.parametrize(
     "downloader",
     [

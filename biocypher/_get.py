@@ -169,9 +169,9 @@ class Downloader:
                 paths = self._download_api_request(resource)
             else:
                 raise TypeError(f"Unknown resource type: {type(resource)}")
+            self._update_cache_record(resource)
         else:
             paths = self.get_cached_version(resource)
-        self._update_cache_record(resource)
         return paths
 
     def _is_cache_expired(self, resource: Resource) -> bool:
