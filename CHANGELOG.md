@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.1](https://github.com/biocypher/biocypher/compare/biocypher-v0.18.0...biocypher-v0.18.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **cache:** keep original download timestamp on cache hits ([#615](https://github.com/biocypher/biocypher/issues/615)) ([f6fa305](https://github.com/biocypher/biocypher/commit/f6fa3059351148c9fd6869f2b09487ab8fb96fb7))
+
 ## [0.18.0](https://github.com/biocypher/biocypher/compare/biocypher-v0.17.0...biocypher-v0.18.0) (2026-12-01)
 
 
