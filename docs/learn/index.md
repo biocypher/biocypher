@@ -42,7 +42,7 @@
 
     [Use BioCypher through the Python interface](tutorials/tutorial_basics_neo4j_offline/tutorial_004_neo4j_offline.md){ .text-center }
 
--   :material-chat:{ .lg .middle } __BioCypher - LLM-assisted UI__
+-   :material-chat:{ .lg .middle } __BioCypher Agent API__
 
     :material-tag-outline: <span class="difficulty-badge difficulty-badge--beginner">Beginner</span>
 
@@ -84,7 +84,7 @@
 
     [See how CROssBAR assembles graphs around queries](../biocypher-project/use-cases.md#drug-repurposing-with-crossbar){ .text-center }
 
--   :material-graph-outline:{ .lg .middle } __Build a graph with OntoWeaver__
+-   :material-merge:{ .lg .middle } __Build a graph with OntoWeaver__
 
     :material-tag-outline: <span class="difficulty-badge difficulty-badge--beginner">Beginner</span>
 
