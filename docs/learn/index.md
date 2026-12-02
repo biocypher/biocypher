@@ -48,7 +48,7 @@
 
     ---
 
-    [Use BioCypher through the agentic interface](tutorials/tutorial_basic_with_agents/tutorial_basic_with_agents.md){ .text-center }
+    [Use BioCypher's Agent API](tutorials/agent_api_guide.md){ .text-center }
 
 -   :material-set-merge:{ .lg .middle } __Data merging__
 
@@ -68,44 +68,36 @@
 
 </div>
 
-## I want to learn how to...
+## Explore BioCypher use cases
 
 <div class="grid cards" markdown>
 
--   :green_circle:{ .lg .middle } __BioCypher Use Case 1__
+-   :material-database-outline:{ .lg .middle } __Build a data repository__
+
+    ---
+
+    [See how IGVF integrates datasets into a knowledge graph](../biocypher-project/use-cases.md#a-knowledge-graph-for-impact-of-genomic-variation-on-function-igvf){ .text-center }
+
+-   :material-magnify:{ .lg .middle } __Build a graph for a research question__
+
+    ---
+
+    [See how CROssBAR assembles graphs around queries](../biocypher-project/use-cases.md#drug-repurposing-with-crossbar){ .text-center }
+
+-   :material-graph-outline:{ .lg .middle } __Build a graph with OntoWeaver__
 
     :material-tag-outline: <span class="difficulty-badge difficulty-badge--beginner">Beginner</span>
 
     ---
 
-    [BioCypher Use Case 1](tutorials/tutorial_basics_neo4j_offline/tutorial_004_neo4j_offline.md){ .text-center }
+    [Map tabular data to a graph with the OntoWeaver tutorial](tutorials/tutorial_ontoweaver/tutorial_ontoweaver.md){ .text-center }
 
--   :blue_circle:{ .lg .middle } __BioCypher Use Case 2__
+-   :material-chat:{ .lg .middle } __Build a graph with agent assistance__
 
     :material-tag-outline: <span class="difficulty-badge difficulty-badge--beginner">Beginner</span>
 
     ---
 
-    [BioCypher Use Case 2](tutorials/agent_api_guide.md){ .text-center }
-
--   :white_circle:{ .lg .middle } __BioCypher Use Case 3__
-
-    :material-tag-outline: <span class="difficulty-badge difficulty-badge--intermediate">Intermediate</span>
-
-    ---
-
-    [BioCypher Use Case 3](tutorials/tutorial002_handling_ontologies.md){ .text-center }
-
--   :yellow_circle:{ .lg .middle } __BioCypher Use Case 4__
-
-    :material-tag-outline: <span class="difficulty-badge difficulty-badge--intermediate">Intermediate</span>
-
-    ---
-
-    [BioCypher Use Case 4](tutorials/tutorial002_handling_ontologies.md){ .text-center }
+    [Follow the agent-assisted BioCypher tutorial](tutorials/tutorial_basic_with_agents/tutorial_basic_with_agents.md){ .text-center }
 
 </div>
-
-## References
-
-Include some basic / fundamental learning resources here but also exciting research.
