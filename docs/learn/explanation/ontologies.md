@@ -41,7 +41,7 @@ used -->
     compliant characters are removed from the file name (e.g. if the ontology class
     is called "desk (piece of furniture)", the brackets would be removed and the
     file name will be "DeskPieceOfFurniture"). We also remove the "biolink:"
-    [CURIE](https://en.wikipedia.org/wiki/CURIE) prefix for use in file names and
+    [CURIE](https://www.w3.org/TR/curie/) prefix for use in file names and
     Neo4j labels.
 
 
@@ -77,7 +77,7 @@ ontology, such as the EBI molecular interactions ontology
 ([PSI-MI](https://www.ebi.ac.uk/ols/ontologies/mi)). A different project may
 need to define very specific genetics concepts, and thus extend the Biolink
 model at the terminal node ``sequence variant`` with the corresponding subtree
-of the [Sequence Ontology](http://www.sequenceontology.org/). The [OBO
+of the [Sequence Ontology](https://obofoundry.org/ontology/so.html). The [OBO
 Foundry](https://obofoundry.org) and the
 [BioPortal](https://bioportal.bioontology.org/) collect many such specialised
 ontologies.

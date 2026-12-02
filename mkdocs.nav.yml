@@ -40,7 +40,6 @@ nav:
                 - Overview: learn/explanation/index.md
                 - Knowledge Graphs: learn/explanation/basics-knowledge-graphs.md
                 - Ontologies: learn/explanation/ontologies.md
-                - Knowledge Graphs in BioCypher: learn/explanation/knowledge-graph-biocypher.md
                 - Adapters: learn/explanation/adapters.md
                 - Schema Configuration Philosophy: learn/explanation/schema-config-philosophy.md
                 - Graph Class Guide: learn/explanation/graph_class_guide.md
