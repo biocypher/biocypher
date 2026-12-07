@@ -38,7 +38,6 @@ The purpose of this section is to provide a comprehensive guide to understanding
 
 - [Knowledge Graphs](basics-knowledge-graphs.md)
 - [Ontologies](ontologies.md)
-- [Knowledge Graphs in BioCypher](knowledge-graph-biocypher.md)
 - [Adapters](adapters.md)
 - [Schema Configuration Philosophy](schema-config-philosophy.md)
 - [Graph Class Guide](graph_class_guide.md)

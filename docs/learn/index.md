@@ -8,7 +8,7 @@
 
     ---
 
-    [Learn about knowledge graphs and ontologies](explanation/ontologies.md){ .text-center }
+    [Learn about knowledge graphs](explanation/basics-knowledge-graphs.md){ .text-center }
 
 -   :octicons-workflow-16:{ .lg .middle } __Data workflows__
 
