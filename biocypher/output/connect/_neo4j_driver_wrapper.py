@@ -309,16 +309,35 @@ class Neo4jDriver:
         supports_multi_db = False
         try:
             temp_driver = neo4j.GraphDatabase.driver(uri=detection_uri, auth=self.auth)
-            with temp_driver.session(database="neo4j") as session:
-                result = session.run(
-                    """
-                    CALL dbms.components()
-                    YIELD edition
-                    RETURN edition CONTAINS 'enterprise' AS is_enterprise
-                    """
-                )
-                data = result.data()
-                supports_multi_db = data[0].get("is_enterprise", False) if data else False
+            # Not every server has a database called "neo4j" (Aura names it
+            # after the instance id), so fall back to the configured database
+            # and then to the server's home database.
+            candidates = ["neo4j"]
+            configured_db = self._db_config.get("db")
+            if configured_db and configured_db not in candidates:
+                candidates.append(configured_db)
+            candidates.append(None)
+
+            last_error = None
+            for database in candidates:
+                try:
+                    session_kwargs = {"database": database} if database else {}
+                    with temp_driver.session(**session_kwargs) as session:
+                        result = session.run(
+                            """
+                            CALL dbms.components()
+                            YIELD edition
+                            RETURN edition CONTAINS 'enterprise' AS is_enterprise
+                            """
+                        )
+                        data = result.data()
+                        supports_multi_db = data[0].get("is_enterprise", False) if data else False
+                    last_error = None
+                    break
+                except Exception as e:
+                    last_error = e
+            if last_error is not None:
+                raise last_error
         except Exception as e:
             logger.debug(f"Error detecting Neo4j edition: {e}. Assuming Community Edition.")
             # If detection fails, assume Community Edition (safer)
