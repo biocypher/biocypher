@@ -44,6 +44,10 @@ Issues = "https://github.com/biocypher/biocypher/issues"
 neo4j = ["neo4j>=5.0", "pyarrow>=12.0.0"]
 scirpy = ["scirpy>=0.22.0"]
 bigdata = ["xxhash>=3.0", "lmdb>=1.4", "rbloom>=1.4"]
+pyg = [
+    "torch>=2.4",
+    "torch-geometric>=2.6",
+]
 
 [dependency-groups]
 dev = [
