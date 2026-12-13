@@ -3,6 +3,7 @@ import math
 
 import pytest
 
+from biocypher import BioCypher
 from biocypher._create import BioCypherEdge, BioCypherNode
 from biocypher.output.in_memory import _pyg
 from biocypher.output.in_memory._pyg import HAS_PYG
@@ -183,6 +184,25 @@ def test_get_kg_after_adding_more(in_memory_pyg_kg):
 
     in_memory_pyg_kg.add_nodes([_node("b", "protein")])
     assert in_memory_pyg_kg.get_kg()["protein"].num_nodes == 2
+
+
+@requires_pyg
+def test_online_mode(tmp_path):
+    from torch_geometric.data import HeteroData
+
+    bc = BioCypher(
+        dbms="pyg",
+        offline=False,
+        schema_config_path="biocypher/_config/test_schema_config.yaml",
+        output_directory=tmp_path,
+    )
+    bc.add([("p1", "protein", {"score": 1.0}), ("p2", "protein", {"score": 2.0})])
+    bc.add([("e1", "p1", "p2", "phosphorylation", {})])
+    data = bc.get_kg()
+
+    assert isinstance(data, HeteroData)
+    assert data["protein"].num_nodes == 2
+    assert data["protein", "phosphorylation", "protein"].edge_index.tolist() == [[0], [1]]
 
 
 def test_missing_pyg_raises_error(monkeypatch, in_memory_pyg_kg):

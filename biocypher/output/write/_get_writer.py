@@ -15,6 +15,7 @@ from biocypher.output.write.graph._biopathnet import _BioPathNetWriter
 from biocypher.output.write.graph._neo4j import _Neo4jBatchWriter
 from biocypher.output.write.graph._networkx import _NetworkXWriter
 from biocypher.output.write.graph._owl import _OWLWriter
+from biocypher.output.write.graph._pyg import _PygWriter
 from biocypher.output.write.graph._rdf import _RDFWriter
 from biocypher.output.write.relational._csv import _PandasCSVWriter
 from biocypher.output.write.relational._postgresql import _PostgreSQLBatchWriter
@@ -55,6 +56,7 @@ DBMS_TO_CLASS = {
     "networkx": _NetworkXWriter,
     "NetworkX": _NetworkXWriter,
     "airr": _AirrWriter,
+    "pyg": _PygWriter,
 }
 
 

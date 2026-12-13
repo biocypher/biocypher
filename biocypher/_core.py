@@ -559,7 +559,7 @@ class BioCypher:
         """Get the in-memory KG instance.
 
         Depending on the specified `dbms` this could either be a list of Pandas
-        dataframes or a NetworkX DiGraph.
+        dataframes, a NetworkX DiGraph or a PyTorch Geometric HeteroData.
         """
         if not self._is_online_and_in_memory():
             msg = f"Getting the in-memory KG is only available in online mode for {IN_MEMORY_DBMS}."
