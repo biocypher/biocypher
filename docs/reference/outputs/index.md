@@ -17,6 +17,7 @@ example).  Currently supported are:
 * `csv`
 * `pandas`
 * `networkx`
+* `pyg`
 
 Furthermore, you can specify whether to use the `offline` or `online` mode.
 
@@ -50,7 +51,7 @@ Furthermore, you can specify whether to use the `offline` or `online` mode.
 
 !!! warning "Warning"
 	The `online` mode is currently only supported for `neo4j`, `tabular`,
-	`csv`, `pandas`, and `networkx`.
+	`csv`, `pandas`, `networkx`, and `pyg`.
 
 Details about the usage of the `online` and `offline` mode and the different
 supported output formats are described on individual pages for each output
@@ -69,3 +70,4 @@ format.
 | `CSV`    		| :material-check:	| :material-close:			|
 | `Pandas`    	| :material-check:	| :material-check: 			|
 | `NetworkX`    | :material-check:	| :material-check: 			|
+| `PyG`    	| :material-check:	| :material-check: 			|

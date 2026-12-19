@@ -13,3 +13,7 @@
 ## NetworkX Knowledge Graph
 
 ::: biocypher.output.in_memory._networkx.NetworkxKG
+
+## PyTorch Geometric Knowledge Graph
+
+::: biocypher.output.in_memory._pyg.PygKG
