@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from importlib.util import find_spec
 
 import numpy as np
@@ -19,8 +21,10 @@ _EDGE_COLUMNS = ["relationship_id", "source_id", "target_id", "relationship_labe
 
 
 def _safe(name: str) -> str:
-    """Replace dots, which `to_hetero` does not accept in type names."""
-    return name.replace(".", "_")
+    """Turn *name* into a type name that `to_hetero` accepts."""
+    # to_hetero joins type names with "__" into generated code, so besides
+    # characters like "." or "(", stray underscores can break it as well.
+    return re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_")
 
 
 def _records(df):
@@ -93,6 +97,8 @@ class PygKG(_InMemoryKG):
             data[key].num_nodes = len(ids)
             props = df.drop(columns=_NODE_COLUMNS, errors="ignore")
             numeric = props.select_dtypes(["number", "bool"])
+            # Column order otherwise follows the first node's properties.
+            numeric = numeric[sorted(numeric.columns)]
             node_features[key] = numeric.columns.tolist()
             if not numeric.empty:
                 data[key].x = torch.tensor(numeric.to_numpy(dtype="float32"))
@@ -112,7 +118,9 @@ class PygKG(_InMemoryKG):
                 dst = group["target_id"].map(node_index[dt]).to_numpy()
                 data[key].edge_index = torch.from_numpy(np.stack([src, dst])).long()
                 name = "|".join(key)
-                ids = group["relationship_id"].fillna(group["source_id"] + "_" + group["target_id"])
+                ids = group["relationship_id"].fillna(
+                    group["source_id"].astype(str) + "_" + group["target_id"].astype(str),
+                )
                 edge_ids[name] = ids.tolist()
                 edge_props[name] = _records(group.drop(columns=_EDGE_COLUMNS, errors="ignore"))
 

@@ -147,12 +147,36 @@ def test_node_feature_types(in_memory_pyg_kg):
     data = in_memory_pyg_kg.get_kg()
     mappings = in_memory_pyg_kg.mappings
 
-    assert mappings["node_features"]["protein"] == ["score", "active"]
+    assert mappings["node_features"]["protein"] == ["active", "score"]
     x = data["protein"].x.tolist()
-    assert x[0] == [0.5, 1.0]
-    assert math.isnan(x[1][0])
-    assert x[1][1] == 0.0
+    assert x[0] == [1.0, 0.5]
+    assert x[1][0] == 0.0
+    assert math.isnan(x[1][1])
     assert mappings["node_properties"]["protein"] == [{"name": "A"}, {"name": "B"}, {"name": "C"}]
+
+
+@requires_pyg
+def test_feature_order_does_not_depend_on_input_order(in_memory_pyg_kg):
+    """Feature columns used to follow the property order of the first node.
+
+    The translator appends schema properties missing from a node at the end,
+    so a first node without `score` put `length` first. Two exports of the
+    same data could then swap the columns of x without any error.
+    """
+    in_memory_pyg_kg.add_nodes(
+        [
+            _node("a", "protein", score=0.5, length=100),
+            _node("b", "protein", length=200),
+            _node("c", "gene", length=300, score=0.1),
+        ],
+    )
+    data = in_memory_pyg_kg.get_kg()
+    mappings = in_memory_pyg_kg.mappings
+
+    assert mappings["node_features"]["protein"] == ["length", "score"]
+    assert mappings["node_features"]["gene"] == ["length", "score"]
+    assert data["protein"].x[0].tolist() == pytest.approx([100.0, 0.5])
+    assert data["gene"].x[0].tolist() == pytest.approx([300.0, 0.1])
 
 
 @requires_pyg
@@ -166,15 +190,43 @@ def test_type_names_with_dots(in_memory_pyg_kg):
 
 
 @requires_pyg
+def test_type_names_with_characters_to_hetero_rejects(in_memory_pyg_kg):
+    """`to_hetero` fails on type names with characters such as `(`, `/` or `é`.
+
+    It can also fail on underscores left next to each other, for instance
+    after `ToUndirected` prefixes `rev_` to a relation starting with `_`.
+    """
+    in_memory_pyg_kg.add_nodes([_node("a", "Patient (person)"), _node("b", "T-cell")])
+    in_memory_pyg_kg.add_edges([_edge("a", "b", "(Compliant) edge"), _edge("b", "a", "réseau/link")])
+    data = in_memory_pyg_kg.get_kg()
+
+    assert data.node_types == ["Patient_person", "T_cell"]
+    assert sorted(data.edge_types) == [
+        ("Patient_person", "Compliant_edge", "T_cell"),
+        ("T_cell", "r_seau_link", "Patient_person"),
+    ]
+
+
+@requires_pyg
+def test_integer_ids(in_memory_pyg_kg):
+    in_memory_pyg_kg.add_nodes([_node(1, "gene"), _node(2, "gene")])
+    in_memory_pyg_kg.add_edges([_edge(1, 2, "encodes")])
+    data = in_memory_pyg_kg.get_kg()
+
+    assert data["gene", "encodes", "gene"].edge_index.tolist() == [[0], [1]]
+    assert in_memory_pyg_kg.mappings["edge_ids"]["gene|encodes|gene"] == ["1_2"]
+
+
+@requires_pyg
 @pytest.mark.parametrize("length", [4], scope="module")
 def test_rel_as_nodes(in_memory_pyg_kg, _get_nodes, _get_rel_as_nodes):
     in_memory_pyg_kg.add_nodes(_get_nodes)
     in_memory_pyg_kg.add_nodes(_get_rel_as_nodes)
     data = in_memory_pyg_kg.get_kg()
 
-    assert data["post translational interaction"].num_nodes == 4
-    assert ("post translational interaction", "IS_SOURCE_OF", "protein") in data.edge_types
-    assert ("post translational interaction", "IS_TARGET_OF", "protein") in data.edge_types
+    assert data["post_translational_interaction"].num_nodes == 4
+    assert ("post_translational_interaction", "IS_SOURCE_OF", "protein") in data.edge_types
+    assert ("post_translational_interaction", "IS_TARGET_OF", "protein") in data.edge_types
 
 
 @requires_pyg
