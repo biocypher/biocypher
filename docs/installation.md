@@ -141,6 +141,8 @@ below to get started.
     # Or install with optional dependencies:
     # - For Neo4j online mode support
     uv add "biocypher[neo4j]"
+    # - For HydraDB online mode support
+    uv add "biocypher[hydradb]"
     # - For AIRR functionality
     uv add "biocypher[scirpy]"
     # - For disk-backed deduplication in large offline builds
@@ -182,6 +184,9 @@ below to get started.
 
         # With Neo4j online mode support (optional)
         pip install biocypher[neo4j]
+
+        # With HydraDB online mode support (optional)
+        pip install biocypher[hydradb]
 
         # With disk-backed deduplication for large offline builds (optional)
         pip install biocypher[bigdata]

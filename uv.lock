@@ -300,6 +300,9 @@ bigdata = [
     { name = "rbloom" },
     { name = "xxhash" },
 ]
+hydradb = [
+    { name = "neo4j" },
+]
 neo4j = [
     { name = "neo4j" },
     { name = "pyarrow" },
@@ -335,6 +338,7 @@ requires-dist = [
     { name = "appdirs" },
     { name = "lmdb", marker = "extra == 'bigdata'", specifier = ">=1.4" },
     { name = "more-itertools" },
+    { name = "neo4j", marker = "extra == 'hydradb'", specifier = ">=5.0" },
     { name = "neo4j", marker = "extra == 'neo4j'", specifier = ">=5.0" },
     { name = "networkx", specifier = ">=3.0" },
     { name = "pandas", specifier = ">=2.0.1" },
@@ -349,7 +353,7 @@ requires-dist = [
     { name = "treelib", specifier = "==1.6.4" },
     { name = "xxhash", marker = "extra == 'bigdata'", specifier = ">=3.0" },
 ]
-provides-extras = ["neo4j", "scirpy", "bigdata"]
+provides-extras = ["neo4j", "hydradb", "scirpy", "bigdata"]
 
 [package.metadata.requires-dev]
 dev = [

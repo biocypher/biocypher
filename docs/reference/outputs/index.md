@@ -8,6 +8,7 @@ The used output format is specified via the `dbms` parameter in the
 example).  Currently supported are:
 
 * `neo4j`
+* `hydradb`
 * `arangodb`
 * `rdf`
 * `owl`
@@ -34,6 +35,12 @@ Furthermore, you can specify whether to use the `offline` or `online` mode.
     `uv add "biocypher[neo4j]"`. See the [Neo4j output documentation](neo4j-output.md)
     for more details.
 
+!!! note "HydraDB Driver Required for Online Mode"
+    HydraDB online mode uses the same Neo4j Python driver over Bolt. Install it
+    with `pip install biocypher[hydradb]` or `uv add "biocypher[hydradb]"`. See
+    the [HydraDB output documentation](hydradb-output.md) for connection and
+    identifier mapping details.
+
 - For the offline mode set `offline: true`. BioCypher will `write` the
   knowledge graph to files in a designated output folder (standard being
   `biocypher-out/` and the current datetime). Furthermore, you can generate a
@@ -49,8 +56,8 @@ Furthermore, you can specify whether to use the `offline` or `online` mode.
     mode.
 
 !!! warning "Warning"
-	The `online` mode is currently only supported for `neo4j`, `tabular`,
-	`csv`, `pandas`, and `networkx`.
+	The `online` mode is currently only supported for `neo4j`, `hydradb`,
+	`tabular`, `csv`, `pandas`, and `networkx`.
 
 Details about the usage of the `online` and `offline` mode and the different
 supported output formats are described on individual pages for each output
@@ -61,6 +68,7 @@ format.
 | Method      	| Offline mode 		|  Online mode (in-memory)	|
 | :------------ | :-----------------|---------------------------|
 | `Neo4j`		| :material-check:  | :material-check:  		|
+| `HydraDB`		| :material-close:  | :material-check:  		|
 | `ArangoDB`    | :material-check:	| :material-close: (pending)|
 | `RDF` / `OWL`  | :material-check:	| :material-close: (pending)|
 | `PostgreSQL`  | :material-check:	| :material-close: (pending)|
