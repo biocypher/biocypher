@@ -19,9 +19,14 @@ import pooch
 import requests
 
 from ._logger import logger
+from ._metadata import __version__
 from ._misc import is_nested, to_list
 
 logger.debug(f"Loading module {__name__}.")
+
+DEFAULT_HEADERS = {"User-Agent": f"biocypher/{__version__} (+https://github.com/biocypher/biocypher)"}
+"""Headers sent with every download. Identifying BioCypher explicitly avoids servers that block the
+generic ``python-requests/<version>`` user agent (e.g. by resetting the connection or answering 403)."""
 
 
 class Resource(ABC):
@@ -30,6 +35,7 @@ class Resource(ABC):
         name: str,
         url_s: str | list[str],
         lifetime: int = 0,
+        headers: dict[str, str] | None = None,
     ):
         """Initialize a Resource.
 
@@ -47,10 +53,21 @@ class Resource(ABC):
             lifetime (int): The lifetime of the resource in days. If 0, the
                 resource is considered to be permanent.
 
+            headers (dict[str, str] | None): Extra HTTP headers to send when
+                downloading the resource. They are merged over
+                ``DEFAULT_HEADERS``, so e.g. a custom ``User-Agent`` replaces the
+                default one.
+
         """
         self.name = name
         self.url_s = url_s
         self.lifetime = lifetime
+        self.headers = headers or {}
+
+    @property
+    def request_headers(self) -> dict[str, str]:
+        """The headers sent when downloading this resource."""
+        return {**DEFAULT_HEADERS, **self.headers}
 
 
 class FileDownload(Resource):
@@ -60,6 +77,7 @@ class FileDownload(Resource):
         url_s: str | list[str],
         lifetime: int = 0,
         is_dir: bool = False,
+        headers: dict[str, str] | None = None,
     ):
         """Initialize a FileDownload object.
 
@@ -76,13 +94,22 @@ class FileDownload(Resource):
 
             is_dir (bool): Whether the URL points to a directory or not.
 
+            headers (dict[str, str] | None): Extra HTTP headers, merged over
+                ``DEFAULT_HEADERS``. Only used for HTTP(S) URLs.
+
         """
-        super().__init__(name, url_s, lifetime)
+        super().__init__(name, url_s, lifetime, headers)
         self.is_dir = is_dir
 
 
 class APIRequest(Resource):
-    def __init__(self, name: str, url_s: str | list[str], lifetime: int = 0):
+    def __init__(
+        self,
+        name: str,
+        url_s: str | list[str],
+        lifetime: int = 0,
+        headers: dict[str, str] | None = None,
+    ):
         """Initialize an APIRequest object.
 
         Represents basic information for an API Request.
@@ -96,8 +123,11 @@ class APIRequest(Resource):
             lifetime(int): The lifetime of the API Request in days. If 0, the
                 API Request is cached indefinitely.
 
+            headers (dict[str, str] | None): Extra HTTP headers, merged over
+                ``DEFAULT_HEADERS``.
+
         """
-        super().__init__(name, url_s, lifetime)
+        super().__init__(name, url_s, lifetime, headers)
 
 
 class Downloader:
@@ -231,6 +261,7 @@ class Downloader:
                     url=url,
                     fname=fname,
                     path=os.path.join(self.cache_dir, file_download.name),
+                    headers=file_download.request_headers,
                 )
                 paths.append(path)
         else:
@@ -240,6 +271,7 @@ class Downloader:
                 url=file_download.url_s,
                 fname=fname,
                 path=os.path.join(self.cache_dir, file_download.name),
+                headers=file_download.request_headers,
             )
             if isinstance(results, list):
                 paths.extend(results)
@@ -269,7 +301,7 @@ class Downloader:
         for url in urls:
             fname = self._trim_filename(url)
             logger.info(f"Asking for caching API of {api_request.name} {fname}.")
-            response = requests.get(url=url)
+            response = requests.get(url=url, headers=api_request.request_headers)
 
             if response.status_code != 200:
                 response.raise_for_status()
@@ -320,6 +352,7 @@ class Downloader:
         fname: str,
         path: str,
         known_hash: str = None,
+        headers: dict[str, str] | None = None,
     ) -> str:
         """Retrieve a file from a URL using Pooch.
 
@@ -335,49 +368,41 @@ class Downloader:
 
             known_hash (str): The known hash of the file.
 
+            headers (dict[str, str] | None): HTTP headers to send. Defaults to
+                ``DEFAULT_HEADERS``. Ignored for non-HTTP(S) URLs (e.g. FTP).
+
         Returns:
         -------
             str: The path to the file.
 
         """
         if fname.endswith(".zip"):
-            return pooch.retrieve(
-                url=url,
-                known_hash=known_hash,
-                fname=fname,
-                path=path,
-                processor=pooch.Unzip(),
-                progressbar=True,
-            )
-
+            processor = pooch.Unzip()
         elif fname.endswith(".tar.gz"):
-            return pooch.retrieve(
-                url=url,
-                known_hash=known_hash,
-                fname=fname,
-                path=path,
-                processor=pooch.Untar(),
-                progressbar=True,
-            )
-
+            processor = pooch.Untar()
         elif fname.endswith(".gz"):
-            return pooch.retrieve(
-                url=url,
-                known_hash=known_hash,
-                fname=fname,
-                path=path,
-                processor=pooch.Decompress(),
+            processor = pooch.Decompress()
+        else:
+            processor = None
+
+        # pooch's default HTTP downloader sends the generic python-requests
+        # user agent, which some servers block; pass our headers explicitly.
+        downloader = None
+        if url.startswith(("http://", "https://")):
+            downloader = pooch.HTTPDownloader(
+                headers=headers if headers is not None else DEFAULT_HEADERS,
                 progressbar=True,
             )
 
-        else:
-            return pooch.retrieve(
-                url=url,
-                known_hash=known_hash,
-                fname=fname,
-                path=path,
-                progressbar=True,
-            )
+        return pooch.retrieve(
+            url=url,
+            known_hash=known_hash,
+            fname=fname,
+            path=path,
+            processor=processor,
+            downloader=downloader,
+            progressbar=True,
+        )
 
     def _get_files(self, file_download: FileDownload) -> list[str]:
         """Get the files contained in a directory file.
