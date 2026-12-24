@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/biocypher/biocypher/compare/biocypher-v0.18.1...biocypher-v0.19.0) (2026-12-24)
+
+
+### Features
+
+* send biocypher user-agent and support custom headers for downloads ([#623](https://github.com/biocypher/biocypher/issues/623)) ([c7dad32](https://github.com/biocypher/biocypher/commit/c7dad32547311f76c33f5b1629fed215ae3370df))
+
 ## [0.18.1](https://github.com/biocypher/biocypher/compare/biocypher-v0.18.0...biocypher-v0.18.1) (2026-12-02)
 
 
