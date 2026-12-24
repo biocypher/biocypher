@@ -24,9 +24,10 @@ from ._misc import is_nested, to_list
 
 logger.debug(f"Loading module {__name__}.")
 
+# Headers sent with every download. Identifying BioCypher explicitly avoids
+# servers that block the generic ``python-requests/<version>`` user agent
+# (e.g. by resetting the connection or answering 403).
 DEFAULT_HEADERS = {"User-Agent": f"biocypher/{__version__} (+https://github.com/biocypher/biocypher)"}
-"""Headers sent with every download. Identifying BioCypher explicitly avoids servers that block the
-generic ``python-requests/<version>`` user agent (e.g. by resetting the connection or answering 403)."""
 
 
 class Resource(ABC):
