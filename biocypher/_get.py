@@ -36,6 +36,7 @@ class Resource(ABC):
         name: str,
         url_s: str | list[str],
         lifetime: int = 0,
+        *,
         headers: dict[str, str] | None = None,
     ):
         """Initialize a Resource.
@@ -58,6 +59,9 @@ class Resource(ABC):
                 downloading the resource. They are merged over
                 ``DEFAULT_HEADERS``, so e.g. a custom ``User-Agent`` replaces the
                 default one.
+                Keyword-only. Headers are not part of the cache key: a
+                resource that is already cached is returned from the cache
+                even if it is requested again with different headers.
 
         """
         self.name = name
@@ -78,6 +82,7 @@ class FileDownload(Resource):
         url_s: str | list[str],
         lifetime: int = 0,
         is_dir: bool = False,
+        *,
         headers: dict[str, str] | None = None,
     ):
         """Initialize a FileDownload object.
@@ -99,7 +104,7 @@ class FileDownload(Resource):
                 ``DEFAULT_HEADERS``. Only used for HTTP(S) URLs.
 
         """
-        super().__init__(name, url_s, lifetime, headers)
+        super().__init__(name, url_s, lifetime, headers=headers)
         self.is_dir = is_dir
 
 
@@ -109,6 +114,7 @@ class APIRequest(Resource):
         name: str,
         url_s: str | list[str],
         lifetime: int = 0,
+        *,
         headers: dict[str, str] | None = None,
     ):
         """Initialize an APIRequest object.
@@ -128,7 +134,7 @@ class APIRequest(Resource):
                 ``DEFAULT_HEADERS``.
 
         """
-        super().__init__(name, url_s, lifetime, headers)
+        super().__init__(name, url_s, lifetime, headers=headers)
 
 
 class Downloader:
