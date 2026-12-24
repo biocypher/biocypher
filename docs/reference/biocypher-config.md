@@ -35,6 +35,7 @@ The configuration file is structured into several sections:
     - choose `dbms` to select one of either the available DBMSs (2.) or data models (3.)
 2. **Database Management Systems** - Settings specific to each supported DBMS:
     - Neo4j (`neo4j:`)
+    - HydraDB (`hydradb:`)
     - PostgreSQL (`postgresql:`)
     - SQLite (`sqlite:`)
 3. **Data Models** - Settings for different data models:
@@ -109,6 +110,16 @@ neo4j:
 
   # import_call_bin_prefix: bin/
   # import_call_file_prefix: path/to/files/  # optional; defaults to the output directory
+
+#---- HydraDB database management system
+hydradb:
+  database_name: default
+  wipe: false
+  uri: bolt://127.0.0.1:7687
+  user: neo4j
+  password: ""
+  batch_size: 1000
+  scope: null
 
 #---- PostgreSQL database management system
 postgresql:

@@ -25,10 +25,11 @@ def get_connector(
     Raises
     ------
         NotImplementedError: if the DBMS is not supported
-        ImportError: if Neo4j driver is not installed when using Neo4j
+        ImportError: if Neo4j driver is not installed when using Neo4j or HydraDB
 
     """
-    dbms_config = _config(dbms)
+    dbms_key = dbms.lower() if isinstance(dbms, str) else dbms
+    dbms_config = _config(dbms_key if dbms_key == "hydradb" else dbms)
 
     if dbms == "neo4j":
         # Import Neo4j driver only when needed
@@ -36,8 +37,7 @@ def get_connector(
             from biocypher.output.connect._neo4j_driver import _Neo4jDriver
         except ImportError as e:
             msg = (
-                "Neo4j driver is not installed. Install it with: "
-                "pip install biocypher[neo4j] or pip install neo4j>=5.0"
+                "Neo4j driver is not installed. Install it with: pip install biocypher[neo4j] or pip install neo4j>=5.0"
             )
             logger.error(msg)
             raise ImportError(msg) from e
@@ -49,6 +49,29 @@ def get_connector(
             user=dbms_config["user"],
             password=dbms_config["password"],
             multi_db=dbms_config["multi_db"],
+            translator=translator,
+        )
+
+    if dbms_key == "hydradb":
+        try:
+            from biocypher.output.connect._hydradb_driver import _HydraDBDriver
+        except ImportError as e:
+            msg = (
+                "HydraDB support requires the Neo4j driver. Install it with: "
+                "pip install biocypher[hydradb] or pip install neo4j>=5.0"
+            )
+            logger.error(msg)
+            raise ImportError(msg) from e
+
+        dbms_config = dbms_config or {}
+        return _HydraDBDriver(
+            database_name=dbms_config.get("database_name", "default"),
+            wipe=dbms_config.get("wipe", False),
+            uri=dbms_config.get("uri", "bolt://127.0.0.1:7687"),
+            user=dbms_config.get("user", "neo4j"),
+            password=dbms_config.get("password", ""),
+            batch_size=dbms_config.get("batch_size", 1000),
+            scope=dbms_config.get("scope"),
             translator=translator,
         )
 

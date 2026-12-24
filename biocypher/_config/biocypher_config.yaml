@@ -141,6 +141,30 @@ neo4j:
   # The shell with which to execute the import script file.
   shell: system  # Either 'system' (the system's shell) or the path to your shell of choice.
 
+hydradb:
+  ### HydraDB configuration ###
+  ## Database name
+
+  database_name: default
+
+  ## Wipe schema labels before import
+
+  wipe: false
+
+  ## HydraDB Bolt authentication. The bearer token goes in the password field.
+
+  uri: bolt://127.0.0.1:7687
+  user: neo4j
+  password: ""
+
+  ## HydraDB rejects UNWIND batches larger than 1024 rows.
+
+  batch_size: 1000
+
+  ## Optional scope isolation. Leave null to use the default HydraDB scope.
+
+  scope: null
+
 postgresql:
   ### PostgreSQL configuration ###
   # PostgreSQL connection credentials

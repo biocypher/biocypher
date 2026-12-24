@@ -66,6 +66,7 @@ nav:
           - Output Configuration:
                 - Overview: reference/outputs/index.md
                 - Neo4j: reference/outputs/neo4j-output.md
+                - HydraDB: reference/outputs/hydradb-output.md
                 - SQLite: reference/outputs/sqlite-output.md
                 - PostgreSQL: reference/outputs/postgresql-output.md
                 - NetworkX: reference/outputs/networkx-output.md

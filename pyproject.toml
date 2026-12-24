@@ -42,6 +42,7 @@ Issues = "https://github.com/biocypher/biocypher/issues"
 
 [project.optional-dependencies]
 neo4j = ["neo4j>=5.0", "pyarrow>=12.0.0"]
+hydradb = ["neo4j>=5.0"]
 scirpy = ["scirpy>=0.22.0"]
 bigdata = ["xxhash>=3.0", "lmdb>=1.4", "rbloom>=1.4"]
 
@@ -76,6 +77,7 @@ log_cli = true
 log_level = "INFO"
 markers = [
   "requires_neo4j: Requires connection to a Neo4j server",
+  "requires_hydradb: Requires connection to a HydraDB server",
   "requires_postgresql: Requires connection to a PostgreSQL server",
   "inject_driver_args(driver_args): Arguments for the Driver",
 ]

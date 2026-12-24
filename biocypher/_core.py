@@ -29,7 +29,7 @@ from .output.write._get_writer import DBMS_TO_CLASS, get_writer
 logger.debug(f"Loading module {__name__}.")
 __all__ = ["BioCypher"]
 
-SUPPORTED_DBMS = DBMS_TO_CLASS.keys()
+SUPPORTED_DBMS = {*DBMS_TO_CLASS.keys(), "hydradb", "HydraDB"}
 
 REQUIRED_CONFIG = [
     "dbms",
