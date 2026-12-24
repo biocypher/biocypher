@@ -11,7 +11,7 @@ from hypothesis import (
     strategies as st,
 )
 
-from biocypher._get import APIRequest, Downloader, FileDownload, Resource
+from biocypher._get import DEFAULT_HEADERS, APIRequest, Downloader, FileDownload, Resource
 
 
 @pytest.fixture
@@ -602,3 +602,53 @@ def test_api_request_multiple_urls_distinct_cache_files(mock_get):
     assert paths[0] != paths[1], "Different query params produced the same cache file"
     assert os.path.exists(paths[0])
     assert os.path.exists(paths[1])
+
+
+@patch("biocypher._get.pooch.retrieve", side_effect=_mock_retrieve)
+def test_file_download_sends_default_user_agent(mock_retrieve, tmp_path):
+    downloader = Downloader(cache_dir=str(tmp_path))
+    downloader.download(FileDownload(name="ua_default", url_s="https://example.com/data.csv"))
+
+    pooch_downloader = mock_retrieve.call_args.kwargs["downloader"]
+    assert pooch_downloader.kwargs["headers"] == DEFAULT_HEADERS
+    assert DEFAULT_HEADERS["User-Agent"].startswith("biocypher/")
+
+
+@patch("biocypher._get.pooch.retrieve", side_effect=_mock_retrieve)
+def test_file_download_custom_headers_override_defaults(mock_retrieve, tmp_path):
+    downloader = Downloader(cache_dir=str(tmp_path))
+    resource = FileDownload(
+        name="ua_custom",
+        url_s="https://example.com/data.csv",
+        headers={"User-Agent": "my-adapter/1.0", "Authorization": "token abc"},
+    )
+    downloader.download(resource)
+
+    headers = mock_retrieve.call_args.kwargs["downloader"].kwargs["headers"]
+    assert headers["User-Agent"] == "my-adapter/1.0"
+    assert headers["Authorization"] == "token abc"
+
+
+@patch("biocypher._get.pooch.retrieve", side_effect=_mock_retrieve)
+def test_ftp_download_uses_pooch_default_downloader(mock_retrieve, tmp_path):
+    downloader = Downloader(cache_dir=str(tmp_path))
+    downloader.download(FileDownload(name="ftp_file", url_s="ftp://ftp.example.com/pub/data.csv"))
+
+    assert mock_retrieve.call_args.kwargs["downloader"] is None
+
+
+@patch("requests.get")
+def test_api_request_sends_headers(mock_get, tmp_path):
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_response.json = lambda: {"ok": True}
+    mock_get.return_value = mock_response
+
+    downloader = Downloader(cache_dir=str(tmp_path))
+    downloader.download(APIRequest(name="api_default", url_s="https://example.com/api/a"))
+    assert mock_get.call_args.kwargs["headers"] == DEFAULT_HEADERS
+
+    downloader.download(
+        APIRequest(name="api_custom", url_s="https://example.com/api/b", headers={"Accept": "application/json"})
+    )
+    assert mock_get.call_args.kwargs["headers"] == {**DEFAULT_HEADERS, "Accept": "application/json"}
