@@ -19,6 +19,9 @@
 ## NetworkX Writer
 ::: biocypher.output.write.graph._networkx._NetworkXWriter
 
+## PyTorch Geometric Writer
+::: biocypher.output.write.graph._pyg._PygWriter
+
 ## PostgreSQL Batch Writer
 ::: biocypher.output.write.relational._postgresql._PostgreSQLBatchWriter
 

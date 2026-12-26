@@ -104,6 +104,7 @@ nav:
           - SQLite: reference/outputs/sqlite-output.md
           - PostgreSQL: reference/outputs/postgresql-output.md
           - NetworkX: reference/outputs/networkx-output.md
+          - PyG: reference/outputs/pyg-output.md
           - Tabular Format: reference/outputs/tabular-output.md
           - RDF: reference/outputs/rdf-output.md
           - OWL: reference/outputs/owl-output.md

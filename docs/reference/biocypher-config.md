@@ -40,6 +40,7 @@ The configuration file is structured into several sections:
 3. **Data Models** - Settings for different data models:
     - RDF (`rdf:`)
     - NetworkX (`networkx:`)
+    - PyTorch Geometric (`pyg:`)
     - CSV (`csv:`)
 
 ## Default Configuration

@@ -145,6 +145,8 @@ below to get started.
     uv add "biocypher[scirpy]"
     # - For disk-backed deduplication in large offline builds
     uv add "biocypher[bigdata]"
+    # - For the PyTorch Geometric output
+    uv add "biocypher[pyg]"
     ```
 
 === "pip"
@@ -185,6 +187,9 @@ below to get started.
 
         # With disk-backed deduplication for large offline builds (optional)
         pip install biocypher[bigdata]
+
+        # With the PyTorch Geometric output (optional)
+        pip install biocypher[pyg]
         ```
 
     !!! note "Neo4j Driver is Optional"
