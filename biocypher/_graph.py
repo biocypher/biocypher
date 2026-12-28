@@ -553,9 +553,22 @@ class Graph:
         if source not in self._nodes or target not in self._nodes:
             return []
 
+        # Number of edges from each node to the target, to follow only edges
+        # that can still reach it within max_length
+        distances = {target: 0}
+        queue = deque([target])
+        while queue:
+            current = queue.popleft()
+            if distances[current] >= max_length:
+                continue
+            for edge_id in self._incoming.get(current, set()):
+                neighbor = self._edges[edge_id].source
+                if neighbor not in distances:
+                    distances[neighbor] = distances[current] + 1
+                    queue.append(neighbor)
+
         paths = []
         queue = deque([([], source)])
-        visited = set()
 
         while queue:
             path, current = queue.popleft()
@@ -564,19 +577,12 @@ class Graph:
                 paths.append(path)
                 continue
 
-            if len(path) >= max_length:
-                continue
-
-            state = (current, len(path))
-            if state in visited:
-                continue
-            visited.add(state)
-
             # Explore outgoing edges
+            remaining = max_length - len(path) - 1
             for edge_id in self._outgoing.get(current, set()):
                 edge = self._edges[edge_id]
-                new_path = path + [edge]
-                queue.append((new_path, edge.target))
+                if distances.get(edge.target, max_length) <= remaining:
+                    queue.append((path + [edge], edge.target))
 
         return paths
 
