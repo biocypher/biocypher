@@ -1,5 +1,9 @@
+import gzip
 import json
 import os
+import shutil
+import tarfile
+import zipfile
 
 from datetime import datetime, timedelta
 from unittest.mock import patch, Mock
@@ -652,3 +656,56 @@ def test_api_request_sends_headers(mock_get, tmp_path):
         APIRequest(name="api_custom", url_s="https://example.com/api/b", headers={"Accept": "application/json"})
     )
     assert mock_get.call_args.kwargs["headers"] == {**DEFAULT_HEADERS, "Accept": "application/json"}
+
+
+@pytest.fixture
+def served_files(tmp_path):
+    """Serve local files through pooch, so that its real processors run."""
+    source = tmp_path / "source"
+    source.mkdir()
+    for name in ("nodes.csv", "edges.csv", "inner.zip"):
+        (source / name).write_text(name)
+    (source / "data.txt.gz").write_bytes(gzip.compress(b"data"))
+    (source / "data.txt.bz2").write_bytes(b"data")
+    with zipfile.ZipFile(source / "data.zip", "w") as archive:
+        archive.write(source / "nodes.csv", "nodes.csv")
+        archive.write(source / "inner.zip", "inner.zip")
+    for name, mode in (("data.tar.gz", "w:gz"), ("data.tgz", "w:gz"), ("data.tar", "w")):
+        with tarfile.open(source / name, mode) as archive:
+            archive.add(source / "nodes.csv", "nodes.csv")
+
+    def _copy(url, output_file, pooch):
+        shutil.copyfile(source / url.rsplit("/", 1)[-1], output_file)
+
+    with patch("biocypher._get.pooch.HTTPDownloader", return_value=_copy) as mock_downloader:
+        yield mock_downloader
+
+
+@pytest.mark.parametrize(
+    "names, expected",
+    [
+        (["nodes.csv", "edges.csv"], ["nodes.csv", "edges.csv"]),
+        ("data.tgz", ["data.tgz"]),
+        ("data.tar", ["data.tar"]),
+        ("data.txt.bz2", ["data.txt.bz2"]),
+        ("data.txt.gz", ["data.txt.gz.decomp"]),
+        ("data.tar.gz", ["nodes.csv"]),
+        ("data.zip", ["inner.zip", "nodes.csv"]),
+    ],
+)
+def test_cache_hit_returns_same_paths_as_download(served_files, tmp_path, names, expected):
+    """A cache hit returns the files of the first download, in the same order."""
+    base = "https://example.com/"
+    url_s = base + names if isinstance(names, str) else [base + name for name in names]
+    cache_dir = str(tmp_path / "cache")
+
+    downloaded = Downloader(cache_dir).download(FileDownload("resource", url_s))
+    calls = served_files.call_count
+    cached = Downloader(cache_dir).download(FileDownload("resource", url_s))
+
+    assert served_files.call_count == calls
+    assert cached == downloaded
+    names_found = [os.path.basename(path) for path in cached]
+    if names == "data.zip":  # the order within an archive depends on the file system
+        names_found.sort()
+    assert names_found == expected

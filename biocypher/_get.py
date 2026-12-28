@@ -322,18 +322,16 @@ class Downloader:
             paths.append(api_path)
         return paths
 
-    # Archive suffixes that pooch keeps in the cache dir after extraction.
-    # We skip these so that get_cached_version returns the same extracted
-    # file paths that the initial download returned, not the archives.
-    _ARCHIVE_SUFFIXES = (".zip", ".tar.gz", ".tgz", ".tar", ".gz", ".bz2")
+    # Suffixes that pooch's processors append to the name of an archive for the
+    # extracted contents (see ``_retrieve``).
+    _EXTRACTED_SUFFIXES = (".unzip", ".untar", ".decomp")
 
     def get_cached_version(self, resource: Resource) -> list[str]:
         """Get the cached version of a resource.
 
-        Walks the resource's cache directory recursively and returns paths to
-        all non-archive files.  This mirrors what the initial download returns:
-        for plain files the file itself, and for archives the extracted
-        contents rather than the archive or an unzip sub-directory.
+        Returns the same paths in the same order as the initial download: one
+        entry per URL for plain files, and the extracted contents for archives
+        that were extracted.
 
         Args:
         ----
@@ -346,12 +344,35 @@ class Downloader:
         """
         cached_location = os.path.join(self.cache_dir, resource.name)
         logger.info(f"Use cached version from {cached_location}.")
+        # the record holds the single file URLs of a directory download
+        urls = self._get_cache_record(resource).get("url") or to_list(resource.url_s)
         paths = []
-        for dirpath, _, filenames in os.walk(cached_location):
-            for filename in filenames:
-                if not any(filename.endswith(suffix) for suffix in self._ARCHIVE_SUFFIXES):
-                    paths.append(os.path.join(dirpath, filename))
+        for url in urls:
+            fname = self._trim_filename(url)
+            if isinstance(resource, APIRequest):
+                fname = f"{fname}.json"
+            paths.extend(self._get_cached_files(os.path.join(cached_location, fname)))
         return paths
+
+    def _get_cached_files(self, path: str) -> list[str]:
+        """Get the extracted contents of a downloaded file, or the file itself.
+
+        Args:
+        ----
+            path (str): The path the file was downloaded to.
+
+        Returns:
+        -------
+            list[str]: The paths to the cached file(s).
+
+        """
+        for suffix in self._EXTRACTED_SUFFIXES:
+            extracted = path + suffix
+            if os.path.isdir(extracted):
+                return [os.path.join(dirpath, f) for dirpath, _, files in os.walk(extracted) for f in files]
+            if os.path.isfile(extracted):
+                return [extracted]
+        return [path] if os.path.isfile(path) else []
 
     def _retrieve(
         self,
