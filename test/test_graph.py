@@ -347,6 +347,32 @@ class TestGraphTraversal:
         paths = self.graph.find_paths("A", "F")
         assert len(paths) == 0
 
+    def test_find_paths_shared_intermediate_node(self):
+        """Test that all paths through a shared node are found."""
+        # second route to C and a parallel edge from C to D
+        self.graph.add_edge("E_C", "interaction", "E", "C")
+        self.graph.add_edge("C_D_2", "interaction", "C", "D")
+
+        paths = self.graph.find_paths("A", "D")
+
+        assert sorted([edge.id for edge in path] for path in paths) == [
+            ["A_B", "B_C", "C_D"],
+            ["A_B", "B_C", "C_D_2"],
+            ["A_E", "E_C", "C_D"],
+            ["A_E", "E_C", "C_D_2"],
+        ]
+
+    def test_find_paths_ignores_edges_that_cannot_reach_target(self):
+        """Test that dead ends and cycles do not add paths."""
+        self.graph.add_edge("B_A", "interaction", "B", "A")
+        self.graph.add_edge("E_B", "interaction", "E", "B")
+
+        paths = self.graph.find_paths("A", "D")
+        assert [[edge.id for edge in path] for path in paths] == [["A_B", "B_C", "C_D"]]
+
+        paths = self.graph.find_paths("A", "A", max_length=2)
+        assert [[edge.id for edge in path] for path in paths] == [["A_B", "B_A"]]
+
 
 class TestGraphAnalysis:
     """Test graph analysis and statistics."""
